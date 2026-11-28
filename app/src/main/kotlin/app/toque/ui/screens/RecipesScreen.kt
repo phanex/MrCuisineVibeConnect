@@ -99,13 +99,15 @@ class RecipesScreen(
     private lateinit var chips: LinearLayout
     private var filtersRow: View? = null
     private lateinit var grid: GridView
-    private lateinit var sortButton: LinearLayout
-    private lateinit var sortLabel: TextView
+    private lateinit var sourceBtn: Icon
+    private lateinit var sortButton: Icon
     private lateinit var empty: LinearLayout
     private lateinit var emptyIcon: View
     private lateinit var emptyText: TextView
     private var refreshBtn: View? = null
-    private lateinit var newRecipeBtn: View
+    private lateinit var newRecipeBtn: Icon
+    private val chipViews = ArrayList<View>()
+    private val visibleChipList = ArrayList<RecipeChip>()
     private val adapter = Adapter()
     private var unsub: (() -> Unit)? = null
     private val runSearch = Runnable { search() }
@@ -113,6 +115,8 @@ class RecipesScreen(
     private val knob by lazy { KnobFocus(view, ListKnob()) }
     /** Recette encadrée par la molette (position dans [results]), -1 : aucune. */
     private var framedCard = -1
+    /** Level 1 rotary mode: free vertical scroll when the list is taller than the viewport. */
+    private var browsing = true
 
     override fun build(): View {
         val root = Ui.vertical(c)
@@ -164,15 +168,21 @@ class RecipesScreen(
         if (favorites) {
             // Favoris : reprendre tout de suite ceux du compte toqueapp.org (et les recettes du site).
             refreshBtn = Ui.button(c, tr("Actualiser"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 64, textSize = 18f) { refreshFavorites() }
-                .also { bar.addView(it, Ui.lp(Ui.WRAP, Ui.WRAP, l = 16)) }
+                .also { bar.addView(it, Ui.lp(Ui.WRAP, Ui.WRAP, l = 12)) }
         }
-        newRecipeBtn = Ui.button(c, tr("Nouvelle recette"), Ui.Style.SECONDARY, Icon.Kind.PLUS, height = 64, textSize = 18f) {
-            a.hideKeyboard()
-            a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
-        }.also { bar.addView(it, Ui.lp(Ui.WRAP, Ui.WRAP, l = 16)) }
+        sourceBtn = roundActionBtn(Icon.Kind.FILTER) { openSource(byKnob = false) }.also {
+            bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(12) })
+        }
+        sortButton = roundActionBtn(Icon.Kind.SORT) { openSort(byKnob = false) }.also {
+            bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(10) })
+        }
+        newRecipeBtn = roundActionBtn(Icon.Kind.PLUS) { openNewRecipe() }.also {
+            bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(10) })
+        }
+        refreshSourceBtn()
         root.addView(bar)
 
-        // Pastilles (elles défilent), puis le tri, toujours visible à droite.
+        // Pastilles (modes, attribut rapide, puis catégories sur toute la largeur).
         val filters = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
         filtersRow = filters
         chipScroller = HorizontalScrollView(c).apply {
@@ -182,11 +192,9 @@ class RecipesScreen(
             isHorizontalFadingEdgeEnabled = true
             setFadingEdgeLength(Ui.u(36))
         }
-        chips = Ui.horizontal(c)
+        chips = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
         chipScroller.addView(chips)
         filters.addView(chipScroller, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        sortButton = sortButton()
-        filters.addView(sortButton, Ui.lp(Ui.WRAP, Ui.u(56), l = 12))
         root.addView(filters, Ui.lp(t = 10, b = 10))
 
         val body = FrameLayout(c)
@@ -220,9 +228,23 @@ class RecipesScreen(
         body.addView(empty, Ui.flp())
         root.addView(body, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         // Un toucher de l'écran efface le cadre de la molette.
-        val watch = TouchWatch(c) { knob.hide() }
+        val watch = TouchWatch(c) { knob.hide(); browsing = true }
         watch.addView(root, Ui.flp())
         return watch
+    }
+
+    private fun roundActionBtn(kind: Icon.Kind, onClick: () -> Unit): Icon =
+        Icon(c, kind, Ui.TEXT).apply {
+            val r = 32f
+            background = Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
+            setPadding(Ui.u(18), Ui.u(18), Ui.u(18), Ui.u(18))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun openNewRecipe() {
+        a.hideKeyboard()
+        a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
     }
 
     /** Fin de la saisie (touche Rechercher, grille défilée au doigt) : clavier rangé, la molette revient à la liste. */
@@ -239,7 +261,11 @@ class RecipesScreen(
         val barH = Ui.u(if (visible) 54 else 64)
         (searchField.layoutParams as LinearLayout.LayoutParams).height = barH
         refreshBtn?.minimumHeight = barH
-        newRecipeBtn.minimumHeight = barH
+        val btnPad = Ui.u(if (visible) 14 else 18)
+        for (btn in listOf(sourceBtn, sortButton, newRecipeBtn)) {
+            (btn.layoutParams as LinearLayout.LayoutParams).apply { width = barH; height = barH }
+            btn.setPadding(btnPad, btnPad, btnPad, btnPad)
+        }
         searchBar.requestLayout()
         emptyIcon.visibility = if (visible) View.GONE else View.VISIBLE
         emptyText.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(if (visible) 18f else 21f))
@@ -249,30 +275,76 @@ class RecipesScreen(
         grid.verticalSpacing = Ui.u(if (visible) 8 else 14)
         grid.setPadding(0, Ui.u(if (visible) 4 else 0), 0, Ui.u(if (visible) 8 else 20))
         adapter.notifyDataSetChanged()
-        if (visible && knob.shown && knob.index <= chips.childCount) knob.hide()
+        if (visible && knob.shown && knob.index <= chipViews.size) knob.hide()
         if (knob.shown && framedCard >= 0) grid.post { follow(framedCard) }
     }
 
-    /** « Trier : A à Z ⌄ » : ouvre le choix de l'ordre. */
-    private fun sortButton(): LinearLayout {
-        val b = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
-        b.setPadding(Ui.u(20), 0, Ui.u(16), 0)
-        b.background = Ui.pressable(Ui.round(Ui.SURFACE2, 28f, Ui.STROKE, 1f), 28f)
-        b.addView(Ui.text(c, tr("Trier :"), 17f, Ui.TEXT2), Ui.lp(Ui.WRAP, Ui.WRAP, r = 6))
-        sortLabel = Ui.text(c, "", 17f, Ui.TEXT, Ui.MEDIUM)
-        b.addView(sortLabel)
-        val chevron = Icon(c, Icon.Kind.CHEVRON, Ui.TEXT2)
-        chevron.rotation = 90f
-        b.addView(chevron, LinearLayout.LayoutParams(Ui.u(20), Ui.u(20)).apply { leftMargin = Ui.u(8) })
-        b.isClickable = true
-        b.setOnClickListener { openSort(byKnob = false) }
-        return b
+    private fun refreshSourceBtn() {
+        val active = selection.user || selection.community || selection.mealie
+        val r = 32f
+        sourceBtn.background = if (active) Ui.pressable(Ui.round(Ui.ACCENT_DIM, r, Ui.ACCENT, 1.5f), r)
+        else Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
+        sourceBtn.color = if (active) Ui.ACCENT_INK else Ui.TEXT
     }
 
     private fun refreshSort() {
-        sortLabel.text = sort.label(query.isNotBlank())
         // Récentes et Fréquentes ont leur propre ordre (les cuissons).
-        Ui.setButtonEnabled(sortButton, !selection.byUsage)
+        sortButton.isEnabled = !selection.byUsage
+        sortButton.alpha = if (selection.byUsage) 0.35f else 1f
+    }
+
+    private fun sourceChips(): List<RecipeChip> =
+        selection.chips(a.app.recipes.index).filter {
+            it.kind == RecipeChip.Kind.USER || it.kind == RecipeChip.Kind.COMMUNITY || it.kind == RecipeChip.Kind.MEALIE
+        }
+
+    private fun openSource(byKnob: Boolean) {
+        a.hideKeyboard()
+        val card = Ui.card(c, 28f, Ui.SURFACE2)
+        card.setPadding(Ui.u(28), Ui.u(24), Ui.u(28), Ui.u(24))
+        card.addView(Ui.text(c, tr("Source"), 24f, Ui.TEXT, Ui.MEDIUM), Ui.lp(b = 14))
+        val options = listOf<RecipeChip?>(null) + sourceChips()
+        val active = options.indexOfFirst { it != null && selection.isOn(it) }.let { if (it >= 0) it else 0 }
+        val rows = ArrayList<View>()
+        for ((idx, ch) in options.withIndex()) {
+            val row = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
+            row.minimumHeight = Ui.u(64)
+            row.setPadding(Ui.u(20), 0, Ui.u(20), 0)
+            val on = idx == active
+            row.background = Ui.pressable(Ui.round(if (on) Ui.ACCENT_DIM else Ui.SURFACE3, 32f), 32f)
+            val label = ch?.label ?: tr("Toutes")
+            row.addView(Ui.text(c, label, 20f, if (on) Ui.ACCENT_INK else Ui.TEXT, Ui.MEDIUM), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            if (on) row.addView(Icon(c, Icon.Kind.CHECK, Ui.ACCENT_INK), LinearLayout.LayoutParams(Ui.u(26), Ui.u(26)))
+            row.isClickable = true
+            row.setOnClickListener { chooseSource(ch) }
+            card.addView(row, Ui.lp(b = 10))
+            rows += row
+        }
+        a.showOverlay(card, 440, spareMachineBar = true)
+        val focus = KnobFocus(card, object : KnobFocus.Slots {
+            override val size: Int get() = rows.size
+            override fun start(): Int = active
+            override fun usable(i: Int): Boolean = i in rows.indices
+            override fun mark(i: Int, on: Boolean) = KnobFocus.frame(rows[i], on, 32f)
+            override fun activate(i: Int) = chooseSource(options[i])
+        })
+        a.overlayKnob = MainActivity.OverlayKnob({ focus.turn(it) }, { focus.press() })
+        if (byKnob) focus.turn(0)
+    }
+
+    private fun chooseSource(ch: RecipeChip?) {
+        a.closeOverlay()
+        selection = if (ch == null) {
+            selection.copy(user = false, community = false, mealie = false)
+        } else if (selection.isOn(ch)) {
+            selection
+        } else {
+            selection.tap(ch)
+        }
+        keep()
+        refreshSourceBtn()
+        buildChips()
+        search()
     }
 
     /** Fenêtre du choix de l'ordre ; à la molette, le cadre y est tout de suite sur l'ordre actuel. */
@@ -324,29 +396,49 @@ class RecipesScreen(
         if (remembers) kept.selection = selection
     }
 
+    private fun visibleChips(): List<RecipeChip> =
+        selection.chips(a.app.recipes.index).filter {
+            it.kind != RecipeChip.Kind.USER && it.kind != RecipeChip.Kind.COMMUNITY && it.kind != RecipeChip.Kind.MEALIE
+        }
+
     private fun buildChips() {
-        val before = chips.childCount
+        val before = chipViews.size
         chips.removeAllViews()
-        for (ch in selection.chips(a.app.recipes.index)) {
+        chipViews.clear()
+        visibleChipList.clear()
+        var addedCatDivider = false
+        for (ch in visibleChips()) {
+            if (ch.kind == RecipeChip.Kind.QUICK || (ch.kind == RecipeChip.Kind.CATEGORY && !addedCatDivider)) {
+                if (ch.kind == RecipeChip.Kind.CATEGORY) addedCatDivider = true
+                if (chipViews.isNotEmpty()) {
+                    val div = View(c).apply { setBackgroundColor(Ui.STROKE) }
+                    chips.addView(div, LinearLayout.LayoutParams(Ui.u(1), Ui.u(28)).apply { rightMargin = Ui.u(10) })
+                }
+            }
             val (icon, specialColor) = when (ch) {
                 RecipeChip.RECENT -> Icon.Kind.CLOCK to Ui.COOL
                 RecipeChip.FREQUENT -> Icon.Kind.FLAME to Ui.COOL
                 RecipeChip.FAVORITES -> Icon.Kind.STAR to Ui.COOL
+                RecipeChip.QUICK -> Icon.Kind.CHECK to Ui.COOL
                 else -> null to 0
             }
-            chips.addView(Ui.toggleChip(c, ch.label, selection.isOn(ch), icon = icon, specialColor = specialColor) { tapChip(ch) }, Ui.lp(Ui.WRAP, Ui.WRAP, r = 10))
+            val v = Ui.toggleChip(c, ch.label, selection.isOn(ch), icon = icon, specialColor = specialColor) { tapChip(ch) }
+            chips.addView(v, Ui.lp(Ui.WRAP, Ui.WRAP, r = 10))
+            chipViews += v
+            visibleChipList += ch
         }
         // Pastilles ajoutées ou retirées (catalogue chargé) : le cadre repart de zéro ; sinon il reste sur la sienne.
-        if (chips.childCount != before && knob.index >= 0) knob.reset()
-        else if (knob.shown && knob.index < chips.childCount) KnobFocus.frame(chips.getChildAt(knob.index), true, 40f)
+        if (chipViews.size != before && knob.index >= 0) knob.reset()
+        else if (knob.shown && knob.index < chipViews.size) KnobFocus.frame(chipViews[knob.index], true, 40f)
+        refreshSourceBtn()
         refreshSort()
     }
 
     /** Une pastille allumée hors de vue (catégorie gardée de la dernière fois) est amenée à l'écran. */
     private fun showLitChip() {
         chipScroller.post {
-            val lit = selection.chips(a.app.recipes.index).indexOfLast { selection.isOn(it) }
-            val chip = chips.getChildAt(lit) ?: return@post
+            val lit = visibleChipList.indexOfLast { selection.isOn(it) }
+            val chip = chipViews.getOrNull(lit) ?: return@post
             val right = chip.right + Ui.u(24) - chipScroller.width
             if (right > chipScroller.scrollX) chipScroller.scrollTo(right, 0)
         }
@@ -374,7 +466,7 @@ class RecipesScreen(
                 if (gen != generation) return@post
                 // Autre liste : un cadre posé sur une recette repart de la première visible. La même
                 // (retour d'une recette) : il revient sur celle qu'on vient de quitter.
-                if (knob.index > chips.childCount && !sameRecipes(results, hits)) {
+                if (knob.index >= chipViews.size + 3 && !sameRecipes(results, hits)) {
                     knob.reset()
                     framedCard = -1
                 }
@@ -436,7 +528,11 @@ class RecipesScreen(
         }
     }
 
+    private fun canScrollGrid(): Boolean =
+        results.isNotEmpty() && (grid.canScrollVertically(1) || grid.canScrollVertically(-1))
+
     override fun onShow() {
+        browsing = true
         buildChips()
         showLitChip()
         search()
@@ -455,45 +551,76 @@ class RecipesScreen(
     }
 
     override fun onKnob(delta: Int): Boolean {
+        if (browsing && canScrollGrid()) {
+            leaveField()
+            grid.smoothScrollBy(delta * Ui.u(180), 120)
+            return true
+        }
+        browsing = false
         knob.turn(delta)
         return true
     }
 
     override fun onKnobPress(): Boolean {
+        if (browsing && canScrollGrid()) {
+            leaveField()
+            browsing = false
+            knob.reset()
+            knob.turn(0)
+            return true
+        }
         knob.press()
         return true
     }
 
+    override fun onKnobLongPress(): Boolean {
+        if (!browsing && canScrollGrid()) {
+            knob.hide()
+            framedCard = -1
+            refreshFrames()
+            browsing = true
+            return true
+        }
+        return false
+    }
+
     /**
-     * La molette dans la liste : les pastilles, puis le tri, puis les recettes. Au premier cran le
-     * cadre se pose sur la première recette visible ; avant elle, on remonte au tri puis aux pastilles.
+     * Level 2 rotary focus: filter chips, then Source / Sort / New Recipe, then recipe cards.
+     * Enters on the first currently visible recipe card (or the first filter chip if empty).
      */
     private inner class ListKnob : KnobFocus.Slots {
-        private val chipCount: Int get() = chips.childCount
-        private val sortSlot: Int get() = chipCount
+        private val chipCount: Int get() = chipViews.size
+        private val sourceSlot: Int get() = chipCount
+        private val sortSlot: Int get() = chipCount + 1
+        private val newSlot: Int get() = chipCount + 2
+        private val cardsStart: Int get() = chipCount + 3
         private val filtersShown: Boolean get() = filtersRow?.visibility == View.VISIBLE
-        override val size: Int get() = chipCount + 1 + results.size
+        override val size: Int get() = cardsStart + results.size
         override fun start(): Int = when {
-            results.isNotEmpty() -> sortSlot + 1 + grid.firstVisiblePosition.coerceIn(0, results.size - 1)
-            filtersShown -> 0
-            else -> -1
+            results.isNotEmpty() -> cardsStart + grid.firstVisiblePosition.coerceIn(0, results.size - 1)
+            filtersShown && chipCount > 0 -> 0
+            else -> sourceSlot
         }
         override fun usable(i: Int): Boolean = when {
             i < 0 -> false
             i < chipCount -> filtersShown
-            i == sortSlot -> filtersShown && sortButton.isEnabled
-            else -> i - sortSlot - 1 < results.size
+            i == sourceSlot -> true
+            i == sortSlot -> sortButton.isEnabled
+            i == newSlot -> true
+            else -> i - cardsStart < results.size
         }
         override fun mark(i: Int, on: Boolean) {
             when {
                 i < chipCount -> {
-                    val chip = chips.getChildAt(i)
+                    val chip = chipViews[i]
                     KnobFocus.frame(chip, on, 40f)
                     if (on) showChip(chip)
                 }
-                i == sortSlot -> KnobFocus.frame(sortButton, on, 28f)
+                i == sourceSlot -> KnobFocus.frame(sourceBtn, on, 32f)
+                i == sortSlot -> KnobFocus.frame(sortButton, on, 32f)
+                i == newSlot -> KnobFocus.frame(newRecipeBtn, on, 32f)
                 else -> {
-                    val pos = i - sortSlot - 1
+                    val pos = i - cardsStart
                     framedCard = if (on) pos else -1
                     refreshFrames()
                     if (on) follow(pos)
@@ -502,9 +629,11 @@ class RecipesScreen(
         }
         override fun activate(i: Int) {
             when {
-                i < chipCount -> (selection.chips(a.app.recipes.index).getOrNull(i))?.let { tapChip(it) }
+                i < chipCount -> visibleChipList.getOrNull(i)?.let { tapChip(it) }
+                i == sourceSlot -> openSource(byKnob = true)
                 i == sortSlot -> openSort(byKnob = true)
-                else -> open(i - sortSlot - 1)
+                i == newSlot -> openNewRecipe()
+                else -> open(i - cardsStart)
             }
         }
     }
