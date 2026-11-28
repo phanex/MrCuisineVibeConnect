@@ -629,8 +629,45 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ veille
 
+    fun triggerKnobPress(): Boolean {
+        if (splash.shown) return true
+        if (timerAlarm.shown) {
+            timerAlarm.ok()
+            return true
+        }
+        if (overlayShown && currentFocus !is EditText) {
+            overlayKnob?.press()
+            return true
+        }
+        val s = current
+        if (s != null && currentFocus !is EditText) {
+            return s.onKnobPress()
+        }
+        return false
+    }
+
+    fun triggerKnobTurn(delta: Int): Boolean {
+        if (splash.shown) return true
+        if (timerAlarm.shown) return true
+        if (overlayShown && currentFocus !is EditText) {
+            overlayKnob?.turn(delta)
+            return true
+        }
+        val s = current
+        if (s != null && currentFocus !is EditText) {
+            return s.onKnob(delta)
+        }
+        return false
+    }
+
     /** Le geste qui réveille l'écran ne fait rien d'autre (on ne lance rien en le touchant dans le noir). */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if ((event.buttonState and MotionEvent.BUTTON_TERTIARY) != 0) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                triggerKnobPress()
+            }
+            return true
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) swallowTouch = standby.onInput()
         if (swallowTouch) {
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) swallowTouch = false
@@ -640,6 +677,20 @@ class MainActivity : Activity() {
         val handled = super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP) closeKeyboardAfterTapOutside(event)
         return handled
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_SCROLL) {
+            val v = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+            if (v != 0f) {
+                val delta = if (v < 0f) 1 else -1
+                if (triggerKnobTurn(delta)) return true
+            }
+        }
+        if (event.action == MotionEvent.ACTION_BUTTON_PRESS && event.actionButton == MotionEvent.BUTTON_TERTIARY) {
+            if (triggerKnobPress()) return true
+        }
+        return super.onGenericMotionEvent(event)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
