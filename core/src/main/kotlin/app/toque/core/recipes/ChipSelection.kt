@@ -69,11 +69,13 @@ data class ChipSelection(
     val community: Boolean = false,
     /** Recettes d'un serveur Mealie ; jamais avec [user] ni [community]. */
     val mealie: Boolean = false,
+    /** Recettes importées (Lidl / stock). */
+    val imported: Boolean = false,
 ) {
     /** Aucun filtre ni vue : « Toutes ». */
     val isAll: Boolean get() = usage == null && !hasFilters
 
-    val hasFilters: Boolean get() = category.isNotEmpty() || quick || favorites || user || community || mealie
+    val hasFilters: Boolean get() = category.isNotEmpty() || quick || favorites || user || community || mealie || imported
 
     val byUsage: Boolean get() = usage != null
 
@@ -101,9 +103,9 @@ data class ChipSelection(
             RecipeChip.Kind.ALL -> ChipSelection()
             RecipeChip.Kind.RECENT, RecipeChip.Kind.FREQUENT -> if (usage == chip.kind) ChipSelection() else ChipSelection(usage = chip.kind)
             RecipeChip.Kind.FAVORITES -> filters.copy(favorites = !filters.favorites)
-            RecipeChip.Kind.USER -> filters.copy(user = !filters.user, community = false, mealie = false)
-            RecipeChip.Kind.COMMUNITY -> filters.copy(community = !filters.community, user = false, mealie = false)
-            RecipeChip.Kind.MEALIE -> filters.copy(mealie = !filters.mealie, user = false, community = false)
+            RecipeChip.Kind.USER -> filters.copy(user = !filters.user, community = false, mealie = false, imported = false)
+            RecipeChip.Kind.COMMUNITY -> filters.copy(community = !filters.community, user = false, mealie = false, imported = false)
+            RecipeChip.Kind.MEALIE -> filters.copy(mealie = !filters.mealie, user = false, community = false, imported = false)
             RecipeChip.Kind.QUICK -> filters.copy(quick = !filters.quick)
             RecipeChip.Kind.CATEGORY -> filters.copy(category = if (filters.category == chip.category) "" else chip.category)
         }
@@ -113,7 +115,13 @@ data class ChipSelection(
     val filter: RecipeFilter get() = RecipeFilter(
         category = category,
         favoritesOnly = favorites,
-        source = if (user) RecipeSource.USER else if (community) RecipeSource.COMMUNITY else if (mealie) RecipeSource.MEALIE else null,
+        source = when {
+            imported -> RecipeSource.IMPORTED
+            user -> RecipeSource.USER
+            community -> RecipeSource.COMMUNITY
+            mealie -> RecipeSource.MEALIE
+            else -> null
+        },
         maxMinutes = if (quick) RecipeChip.QUICK_MINUTES else 0,
     )
 
