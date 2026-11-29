@@ -91,7 +91,10 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         val community = recipe.source == RecipeSource.COMMUNITY
         if (recipe.source == RecipeSource.USER) byline += tr("Ma recette")
         else if (recipe.source == RecipeSource.MEALIE) byline += tr("Depuis Mealie")
-        else if (recipe.source == RecipeSource.COOKOMIX) byline += if (recipe.author.isNotBlank()) "Cookomix · " + tr("Par %s", authorName(recipe.author)) else "Cookomix"
+        else if (recipe.source == RecipeSource.OTHER && recipe.sourceName.isNotEmpty()) {
+            val label = RecipeSource.displayName(RecipeSource.OTHER, recipe.sourceName)
+            byline += if (recipe.author.isNotBlank()) "$label · " + tr("Par %s", authorName(recipe.author)) else label
+        }
         else if (community) byline += if (recipe.author.isNotBlank()) tr("Communauté toqueapp.org · par %s", recipe.author) else tr("Communauté toqueapp.org")
         else if (recipe.author.isNotBlank()) byline += tr("Par %s", authorName(recipe.author))
         // Recette de la communauté : sa langue seulement si ce n'est pas celle de l'interface.
