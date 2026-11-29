@@ -76,7 +76,6 @@
   "Aucune recette ne correspond.\nAstuce : séparez plusieurs ingrédients par des virgules.": "No matching recipe.\nTip: separate several ingredients with commas.",
   "Recherche dans les ingrédients…": "Searching the ingredients…",
   "Aucune recette avec ces filtres.\nTouchez « Toutes » pour les retirer.": "No recipe with these filters.\nTap “All” to clear them.",
-  "Trier :": "Sort:",
   "Trier les recettes": "Sort recipes",
   "A à Z": "A to Z",
   "Pertinence": "Relevance",
@@ -100,7 +99,6 @@
   "Avis · %s/5 (%d notes)": "Reviews · %s/5 (%d ratings)",
   "BASE SIMULÉE": "SIMULATED BASE",
   "Balance": "Scale",
-  "Balance : %d g": "Scale: %d g",
   "Base absente": "No base",
   "Base de l'appli d'origine introuvable": "Stock app database not found",
   "Base illisible : %s": "Unreadable database: %s",
@@ -1065,5 +1063,14 @@
   "Cet écran ne s'ouvre pas depuis Toque.": "This screen cannot be opened from Toque.",
   "Extinction totale": "Deep sleep",
   "Au repos, la mise en veille éteint aussi la base moteur et tout l'écran. Un appui sur l'écran ou la molette réveille tout ; rien ne peut démarrer avant, pas même depuis un téléphone.": "At rest, standby also turns off the motor base and the whole screen. A touch on the screen or the knob wakes everything; nothing can start before, not even from a phone.",
-  "Base en veille : touchez l'écran du robot pour la réveiller": "Base in standby: touch the robot's screen to wake it"
+  "Base en veille : touchez l'écran du robot pour la réveiller": "Base in standby: touch the robot's screen to wake it",
+  "IMPORTED": "Imported",
+  "Source": "Source",
+  "Choisir": "Choose",
+  "Émulation des programmes du Smart": "Smart program emulation",
+  "Ajoute les programmes automatiques du Smart, adaptés aux paliers de température du Connect.": "Adds Smart automatic programs, adapted to Connect temperature steps.",
+  "%d sur %d affichés": "%d of %d shown",
+  "Choix des programmes": "Choose programs",
+  "Tout activer": "Enable all",
+  "Tout désactiver": "Disable all"
 }

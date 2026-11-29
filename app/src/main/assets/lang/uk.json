@@ -76,7 +76,6 @@
   "Aucune recette ne correspond.\nAstuce : séparez plusieurs ingrédients par des virgules.": "Не знайдено жодного рецепта.\nПорада: розділяйте інгредієнти комами.",
   "Recherche dans les ingrédients…": "Пошук в інгредієнтах…",
   "Aucune recette avec ces filtres.\nTouchez « Toutes » pour les retirer.": "Немає рецептів із цими фільтрами.\nНатисніть «Всі», щоб їх прибрати.",
-  "Trier :": "Сортувати:",
   "Trier les recettes": "Сортування рецептів",
   "A à Z": "Від А до Я",
   "Pertinence": "Релевантність",
@@ -100,7 +99,6 @@
   "Avis · %s/5 (%d notes)": "Відгуки · %s/5 (%d оцінок)",
   "BASE SIMULÉE": "СИМУЛЯЦІЯ БАЗИ",
   "Balance": "Ваги",
-  "Balance : %d g": "Ваги: %d г",
   "Base absente": "База відсутня",
   "Base de l'appli d'origine introuvable": "Базу даних штатного додатка не знайдено",
   "Base illisible : %s": "База даних не читається: %s",
@@ -1073,5 +1071,7 @@
   "Au repos, la mise en veille éteint aussi la base moteur et tout l'écran. Un appui sur l'écran ou la molette réveille tout ; rien ne peut démarrer avant, pas même depuis un téléphone.": "У стані спокою режим сну також вимикає моторну базу й увесь екран. Дотик до екрана або коліщатка будить усе; до того нічого не запуститься, навіть з телефона.",
   "Base en veille : touchez l'écran du robot pour la réveiller": "База в режимі сну: торкніться екрана робота, щоб її розбудити",
   "jamais": "ніколи",
-  "après %d min": "через %d хв"
+  "après %d min": "через %d хв",
+  "I": "M",
+  "І": "м"
 }
