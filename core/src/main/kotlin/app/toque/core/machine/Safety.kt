@@ -323,7 +323,7 @@ object SafetyPolicy {
         if (spec.ferment && (spec.kind != JobKind.MANUAL || spec.phases.size != 1 || spec.phases.any {
                 it.setting.speed != 0 || !it.setting.heated || it.setting.temperatureC > Limits.MAX_C_FERMENT }))
             v += Violation("ferment", tr("Fermentation : lame à l'arrêt, %d °C maximum", Limits.MAX_C_FERMENT))
-        if (spec.longProgram && (spec.kind != JobKind.MANUAL || spec.cyclic || spec.phases.any {
+        if (spec.longProgram && (spec.kind != JobKind.MANUAL || spec.phases.any {
                 it.setting.speed > 1 || it.setting.temperatureC > 100 }))
             v += Violation("program", tr("Programme incohérent"))
         val max = maxDurationMs(spec)
