@@ -443,7 +443,9 @@ class RecipesScreen(
         }
         // Pastilles ajoutées ou retirées (catalogue chargé) : le cadre repart de zéro ; sinon il reste sur la sienne.
         if (chipViews.size != before && knob.index >= 0) knob.reset()
-        else if (knob.shown && knob.index in 3 until (3 + chipViews.size)) KnobFocus.frame(chipViews[knob.index - 3], true, 40f)
+        else if (knob.shown && navZone == Zone.TOP && knob.index in 4 until (4 + chipViews.size)) {
+            KnobFocus.frame(chipViews[knob.index - 4], true, 40f)
+        }
         refreshSourceBtn()
         refreshSort()
     }
@@ -480,7 +482,7 @@ class RecipesScreen(
                 if (gen != generation) return@post
                 // Autre liste : un cadre posé sur une recette repart de la première visible. La même
                 // (retour d'une recette) : il revient sur celle qu'on vient de quitter.
-                if (knob.index >= chipViews.size + 3 && !sameRecipes(results, hits)) {
+                if (navLevel == NavLevel.ITEM && navZone == Zone.RECIPES && !sameRecipes(results, hits)) {
                     knob.reset()
                     framedCard = -1
                 }
