@@ -595,6 +595,7 @@ object Programs {
             kind = JobKind.MANUAL,
             phases = spec.phases.map { ph ->
                 ph.copy(setting = ph.setting.copy(
+                    operation = manualOperation(ph.setting.speed, ph.setting.temperatureLevel),
                     program = null,
                     smartLevel = null,
                     programCelsius = null,
