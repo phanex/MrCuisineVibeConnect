@@ -41,6 +41,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private lateinit var resumeCard: LinearLayout
     private lateinit var resumeText: TextView
     private lateinit var shortcuts: LinearLayout
+    private lateinit var scaleRow: LinearLayout
     private lateinit var knobChip: LinearLayout
     private lateinit var weightValue: TextView
     private lateinit var tempValue: TextView
@@ -242,7 +243,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         left.addView(Ui.spacer(c, weight = 1f))
 
         // Rangée 2 : Affichage de pesée grand format (sans cadre)
-        val scaleRow = Ui.horizontal(c, Gravity.BOTTOM).apply {
+        scaleRow = Ui.horizontal(c, Gravity.BOTTOM).apply {
             clipChildren = false
             clipToPadding = false
         }
@@ -465,7 +466,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         if (on == compact) return
         compact = on
         for (p in tiles) {
-            (p.text.layoutParams as LinearLayout.LayoutParams).weight = if (on) 8f else 2f
+            (p.text.layoutParams as LinearLayout.LayoutParams).height = Ui.u(if (on) 56 else 76)
             p.sub.maxLines = if (on) 1 else 2
             p.text.requestLayout()
         }
@@ -526,8 +527,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val title = guidedTitle()
         val hasActiveRecipe = title != null
         resumeCard.visibility = if (hasActiveRecipe) View.VISIBLE else View.GONE
-        if (::shortcuts.isInitialized) {
-            shortcuts.visibility = if (hasActiveRecipe) View.GONE else View.VISIBLE
+        if (::scaleRow.isInitialized) {
+            scaleRow.visibility = if (hasActiveRecipe) View.GONE else View.VISIBLE
         }
         if (title != null) resumeText.text = tr("Reprendre « %s » — étape %d", title, a.prefs.guidedStep + 1)
         refreshReceived()
@@ -577,7 +578,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             receivedLabel.text = if (w.servings > 0) tr("Reçue du téléphone") + " · " + Portions.label(w.servings, unit) else tr("Reçue du téléphone")
         }
         val both = w != null && resumeCard.visibility == View.VISIBLE
-        shortcuts.visibility = if (resumeCard.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        if (::scaleRow.isInitialized) {
+            scaleRow.visibility = if (w != null || resumeCard.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
         // Les deux cartes plus serrées, la recette en cours sur une ligne ; le rappel du bouton rotatif
         // (aussi dans Réglages › Outils) revient dès qu'une carte s'en va.
         if (both) knobChip.visibility = View.GONE
