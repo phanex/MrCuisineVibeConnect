@@ -171,8 +171,8 @@ data class RecipeFilter(
     val category: String = "",
     val favoritesOnly: Boolean = false,
     val source: RecipeSource? = null,
-    val sourceName: String = "",
     val maxMinutes: Int = 0,
+    val sourceName: String = "",
 )
 
 /**
