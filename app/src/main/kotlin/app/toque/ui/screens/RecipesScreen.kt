@@ -280,7 +280,7 @@ class RecipesScreen(
     }
 
     private fun refreshSourceBtn() {
-        val active = selection.imported || selection.user || selection.community || selection.mealie
+        val active = selection.imported || selection.user || selection.community || selection.mealie || selection.cookomix
         val r = 32f
         sourceBtn.background = if (active) Ui.pressable(Ui.round(Ui.ACCENT, r), r)
         else Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
@@ -298,15 +298,15 @@ class RecipesScreen(
     private fun sourceOptions(): List<SourceOpt> {
         val entries = a.app.recipes.index.entries
         val out = ArrayList<SourceOpt>()
-        out += SourceOpt(tr("Toutes"), { !it.imported && !it.user && !it.community && !it.mealie },
-            { it.copy(imported = false, user = false, community = false, mealie = false) })
+        out += SourceOpt(tr("Toutes"), { !it.imported && !it.user && !it.community && !it.mealie && !it.cookomix },
+            { it.copy(imported = false, user = false, community = false, mealie = false, cookomix = false) })
         if (selection.imported || entries.any { it.source == RecipeSource.IMPORTED }) {
             out += SourceOpt("Lidl", { it.imported },
-                { (if (it.usage != null) ChipSelection() else it).copy(imported = true, user = false, community = false, mealie = false) })
+                { (if (it.usage != null) ChipSelection() else it).copy(imported = true, user = false, community = false, mealie = false, cookomix = false) })
         }
         for (ch in selection.chips(a.app.recipes.index)) {
             when (ch.kind) {
-                RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE ->
+                RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE, RecipeChip.Kind.COOKOMIX ->
                     out += SourceOpt(ch.label, { it.isOn(ch) }, { if (it.isOn(ch)) it else it.tap(ch) })
                 else -> {}
             }
@@ -770,6 +770,7 @@ class RecipesScreen(
         val lang = e.language.substringBefore('-')
         return if (e.source == RecipeSource.USER) tr("Perso")
         else if (e.source == RecipeSource.MEALIE) "Mealie"
+        else if (e.source == RecipeSource.COOKOMIX) "Cookomix"
         else if (e.source == RecipeSource.COMMUNITY && lang == I18n.code.substringBefore('-')) ""
         else lang.uppercase()
     }
