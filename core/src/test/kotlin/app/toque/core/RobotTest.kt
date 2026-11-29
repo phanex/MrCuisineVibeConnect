@@ -2,6 +2,7 @@ package app.toque.core
 
 import app.toque.core.machine.Programs
 import app.toque.core.machine.SafetyPolicy
+import app.toque.core.protocol.ConnectCodec
 import app.toque.core.protocol.Direction
 import app.toque.core.protocol.Operation
 import app.toque.core.protocol.Smart
