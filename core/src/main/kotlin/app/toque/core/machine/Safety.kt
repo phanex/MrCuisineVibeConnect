@@ -118,6 +118,8 @@ data class JobSpec(
      * allowed up to [Limits.MAX_MS_FERMENT].
      */
     val longProgram: Boolean = false,
+    /** Smart cleaning program (prewash, long clean) adapted for Connect: 37–40 °C wash phases. */
+    val cleaningProgram: Boolean = false,
 ) {
     /** Programme à étapes de l'appli d'origine du Smart : chaque phase est une trame capturée. */
     val capturedSteps: Boolean get() = phases.size > 1 && phases.all { it.setting.program != null }
@@ -177,6 +179,7 @@ object SafetyPolicy {
         accessory: Accessory,
         actualTemperatureC: Int?,
         hotBlendConfirmed: Boolean,
+        cleaning: Boolean = false,
     ): List<Violation> {
         val v = ArrayList<Violation>(2)
         if (setting.speed !in 0..10) v += Violation("speed_range", tr("Vitesse hors plage (0 à 10)"))
@@ -208,7 +211,10 @@ object SafetyPolicy {
         if (setting.operation != expectedOp) v += Violation("operation", tr("Opération incohérente avec le programme"))
 
         when (kind) {
-            JobKind.MANUAL -> {
+            JobKind.MANUAL -> if (cleaning) {
+                if (setting.temperatureC > Limits.MAX_C_CLEANING)
+                    v += Violation("clean_temp", tr("Nettoyage : %d °C maximum", Limits.MAX_C_CLEANING))
+            } else {
                 // Vitesse 0 : chauffe sans mélange, la lame à l'arrêt (voir Programs.manualOperation). Sans chauffe, il ne resterait rien à faire.
                 if (setting.speed < 1 && !setting.heated) v += Violation("speed_min", tr("Vitesse minimale : 1"))
                 if (setting.speed == 0 && setting.temperatureLevel > Limits.MAX_TEMP_LEVEL_NO_STIR)
@@ -330,7 +336,7 @@ object SafetyPolicy {
         if (spec.totalMs > max) v += Violation("too_long", tr("Durée maximale : %s", formatDuration(max)))
         for (p in spec.phases) {
             if (p.durationMs <= 0) v += Violation("phase_duration", tr("Phase de durée nulle"))
-            for (x in checkSetting(p.setting, spec.kind, spec.accessory, actualTemperatureC, spec.hotBlendConfirmed))
+            for (x in checkSetting(p.setting, spec.kind, spec.accessory, actualTemperatureC, spec.hotBlendConfirmed, spec.cleaningProgram))
                 if (v.none { it.code == x.code }) v += x
         }
         return v
@@ -584,12 +590,14 @@ object Programs {
             return spec
         }
         val isLong = spec.phases.any { it.setting.program in SafetyPolicy.LONG_PROGRAMS }
+        val isCleaning = spec.phases.any { it.setting.program?.nettoyage == true }
         return spec.copy(
             kind = JobKind.MANUAL,
             phases = spec.phases.map { ph ->
                 ph.copy(setting = ph.setting.copy(program = null, smartLevel = null, programCelsius = null))
             },
             longProgram = isLong,
+            cleaningProgram = isCleaning,
         )
     }
 }
