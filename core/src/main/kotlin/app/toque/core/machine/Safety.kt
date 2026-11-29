@@ -594,7 +594,12 @@ object Programs {
         return spec.copy(
             kind = JobKind.MANUAL,
             phases = spec.phases.map { ph ->
-                ph.copy(setting = ph.setting.copy(program = null, smartLevel = null, programCelsius = null))
+                ph.copy(setting = ph.setting.copy(
+                    program = null,
+                    smartLevel = null,
+                    programCelsius = null,
+                    direction = if (ph.setting.speed == 0) Direction.CLOCKWISE else ph.setting.direction,
+                ))
             },
             longProgram = isLong,
             cleaningProgram = isCleaning,
