@@ -115,23 +115,18 @@ class RecipesScreen(
     private val knob by lazy { KnobFocus(view, ListKnob()) }
     /** Recette encadrée par la molette (position dans [results]), -1 : aucune. */
     private var framedCard = -1
-    private enum class NavLevel { SCROLL, ZONE, ITEM }
-    private enum class Zone { TOP, RECIPES }
-    private var navLevel = NavLevel.SCROLL
-    private var navZone = Zone.RECIPES
-    private lateinit var topZone: LinearLayout
-    private lateinit var recipesZone: FrameLayout
+    private var browsing = true
+    private var entryCard = 0
 
     override fun build(): View {
         val root = Ui.vertical(c)
         rootBox = root
-        root.setPadding(Ui.u(20), Ui.u(6), Ui.u(20), 0)
+        root.setPadding(Ui.u(24), Ui.u(6), Ui.u(24), 0)
         // La page prend le focus que le champ de recherche rend : la molette revient alors à la liste
         // (un champ qui a le focus garde les touches de la molette pour lui).
         root.isFocusableInTouchMode = true
         root.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
 
-        topZone = Ui.vertical(c).apply { setPadding(Ui.u(4), Ui.u(4), Ui.u(4), Ui.u(4)) }
         val bar = Ui.horizontal(c)
         searchBar = bar
         val field = Ui.horizontal(c)
@@ -185,7 +180,7 @@ class RecipesScreen(
             bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(10) })
         }
         refreshSourceBtn()
-        topZone.addView(bar)
+        root.addView(bar)
 
         // Pastilles (modes, attribut rapide, puis catégories sur toute la largeur).
         val filters = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
@@ -200,11 +195,9 @@ class RecipesScreen(
         chips = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
         chipScroller.addView(chips)
         filters.addView(chipScroller, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        topZone.addView(filters, Ui.lp(t = 10, b = 4))
-        root.addView(topZone, Ui.lp(b = 6))
+        root.addView(filters, Ui.lp(t = 10, b = 10))
 
-        val body = FrameLayout(c).apply { setPadding(Ui.u(4), Ui.u(4), Ui.u(4), 0) }
-        recipesZone = body
+        val body = FrameLayout(c)
         grid = GridView(c).apply {
             numColumns = 4
             horizontalSpacing = Ui.u(14)
@@ -235,7 +228,7 @@ class RecipesScreen(
         body.addView(empty, Ui.flp())
         root.addView(body, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         // Un toucher de l'écran efface le cadre de la molette.
-        val watch = TouchWatch(c) { clearRotary() }
+        val watch = TouchWatch(c) { enterScroll() }
         watch.addView(root, Ui.flp())
         return watch
     }
@@ -367,6 +360,7 @@ class RecipesScreen(
         keep()
         refreshSourceBtn()
         buildChips()
+        enterScroll()
         search()
     }
 
@@ -410,6 +404,7 @@ class RecipesScreen(
         sort = o
         keep()
         refreshSort()
+        enterScroll()
         search()
     }
 
@@ -443,7 +438,7 @@ class RecipesScreen(
         }
         // Pastilles ajoutées ou retirées (catalogue chargé) : le cadre repart de zéro ; sinon il reste sur la sienne.
         if (chipViews.size != before && knob.index >= 0) knob.reset()
-        else if (knob.shown && navZone == Zone.TOP && knob.index in 4 until (4 + chipViews.size)) {
+        else if (knob.shown && knob.index in 4 until (4 + chipViews.size)) {
             KnobFocus.frame(chipViews[knob.index - 4], true, 40f)
         }
         refreshSourceBtn()
@@ -464,6 +459,7 @@ class RecipesScreen(
         selection = selection.tap(ch)
         keep()
         buildChips()
+        enterScroll()
         search()
     }
 
@@ -482,7 +478,7 @@ class RecipesScreen(
                 if (gen != generation) return@post
                 // Autre liste : un cadre posé sur une recette repart de la première visible. La même
                 // (retour d'une recette) : il revient sur celle qu'on vient de quitter.
-                if (navLevel == NavLevel.ITEM && navZone == Zone.RECIPES && !sameRecipes(results, hits)) {
+                if (knob.index >= chipViews.size + 4 && !sameRecipes(results, hits)) {
                     knob.reset()
                     framedCard = -1
                 }
@@ -547,21 +543,16 @@ class RecipesScreen(
     private fun canScrollGrid(): Boolean =
         results.isNotEmpty() && (grid.canScrollVertically(1) || grid.canScrollVertically(-1))
 
-    private fun showZoneFrame() {
-        KnobFocus.frame(topZone, navLevel == NavLevel.ZONE && navZone == Zone.TOP, 22f)
-        KnobFocus.frame(recipesZone, navLevel == NavLevel.ZONE && navZone == Zone.RECIPES, 22f)
-    }
-
-    private fun clearRotary() {
-        navLevel = NavLevel.SCROLL
+    private fun enterScroll() {
+        browsing = true
+        entryCard = 0
         knob.hide()
         framedCard = -1
         refreshFrames()
-        showZoneFrame()
     }
 
     override fun onShow() {
-        clearRotary()
+        enterScroll()
         buildChips()
         showLitChip()
         search()
@@ -575,79 +566,40 @@ class RecipesScreen(
     override fun onHide() {
         view.removeCallbacks(focusInput)
         view.removeCallbacks(runSearch)
-        clearRotary()
+        enterScroll()
         unsub?.invoke()
     }
 
     override fun onKnob(delta: Int): Boolean {
-        return when (navLevel) {
-            NavLevel.SCROLL -> {
-                if (canScrollGrid()) {
-                    leaveField()
-                    grid.smoothScrollBy(delta * Ui.u(180), 120)
-                } else {
-                    leaveField()
-                    navLevel = NavLevel.ZONE
-                    navZone = if (results.isNotEmpty()) Zone.RECIPES else Zone.TOP
-                    showZoneFrame()
-                }
-                true
-            }
-            NavLevel.ZONE -> {
-                if (results.isNotEmpty()) {
-                    navZone = if (navZone == Zone.TOP) Zone.RECIPES else Zone.TOP
-                } else {
-                    navZone = Zone.TOP
-                }
-                showZoneFrame()
-                true
-            }
-            NavLevel.ITEM -> {
-                knob.turn(delta)
-                true
-            }
+        if (browsing && canScrollGrid()) {
+            leaveField()
+            grid.smoothScrollBy(delta * Ui.u(180), 120)
+            return true
         }
+        browsing = false
+        knob.turn(delta)
+        return true
     }
 
     override fun onKnobPress(): Boolean {
-        return when (navLevel) {
-            NavLevel.SCROLL -> {
-                leaveField()
-                navLevel = NavLevel.ZONE
-                navZone = if (results.isNotEmpty()) Zone.RECIPES else Zone.TOP
-                showZoneFrame()
-                true
-            }
-            NavLevel.ZONE -> {
-                navLevel = NavLevel.ITEM
-                showZoneFrame()
-                knob.reset()
-                knob.turn(0)
-                true
-            }
-            NavLevel.ITEM -> {
-                knob.press()
-                true
-            }
+        if (browsing && canScrollGrid()) {
+            leaveField()
+            browsing = false
+            entryCard = firstVisibleCard()
+            knob.reset()
+            knob.turn(0)
+            return true
         }
+        knob.press()
+        return true
     }
 
     override fun onKnobLongPress(): Boolean {
-        return when (navLevel) {
-            NavLevel.ITEM -> {
-                knob.hide()
-                framedCard = -1
-                refreshFrames()
-                navLevel = NavLevel.ZONE
-                showZoneFrame()
-                true
-            }
-            NavLevel.ZONE -> {
-                clearRotary()
-                true
-            }
-            NavLevel.SCROLL -> false
+        if (!browsing && canScrollGrid()) {
+            enterScroll()
+            return true
         }
+        return false
     }
 
     private fun firstVisibleCard(): Int {
@@ -662,9 +614,8 @@ class RecipesScreen(
     }
 
     /**
-     * Level 2 rotary focus inside the active zone:
-     * - [Zone.TOP]: search field, Source, Sort, New Recipe, then filter chips.
-     * - [Zone.RECIPES]: recipe cards starting at the first visible card.
+     * Level 2 rotary focus: Search / Source / Sort / New Recipe, then filter chips, then recipe cards
+     * starting at [entryCard]. Rotating backward from [entryCard] jumps directly into filters/search.
      */
     private inner class ListKnob : KnobFocus.Slots {
         private val searchSlot = 0
@@ -673,49 +624,51 @@ class RecipesScreen(
         private val newSlot = 3
         private val chipsStart = 4
         private val chipCount: Int get() = chipViews.size
+        private val cardsStart: Int get() = chipsStart + chipCount
         private val filtersShown: Boolean get() = filtersRow?.visibility == View.VISIBLE
-        override val size: Int get() = if (navZone == Zone.TOP) chipsStart + chipCount else results.size
-        override fun start(): Int = if (navZone == Zone.TOP) searchSlot else firstVisibleCard()
-        override fun usable(i: Int): Boolean = if (navZone == Zone.TOP) {
-            when {
-                i < 0 -> false
-                i == searchSlot || i == sourceSlot || i == newSlot -> true
-                i == sortSlot -> sortButton.isEnabled
-                else -> filtersShown && i < chipsStart + chipCount
+        override val size: Int get() = cardsStart + results.size
+        override fun start(): Int = when {
+            results.isNotEmpty() -> cardsStart + entryCard.coerceIn(0, results.size - 1)
+            filtersShown && chipCount > 0 -> chipsStart
+            else -> sourceSlot
+        }
+        override fun usable(i: Int): Boolean = when {
+            i < 0 -> false
+            i == searchSlot || i == sourceSlot || i == newSlot -> true
+            i == sortSlot -> sortButton.isEnabled
+            i < cardsStart -> filtersShown
+            else -> {
+                val pos = i - cardsStart
+                pos in entryCard until results.size
             }
-        } else {
-            i in results.indices
         }
         override fun mark(i: Int, on: Boolean) {
-            if (navZone == Zone.TOP) {
-                when {
-                    i == searchSlot -> KnobFocus.frame(searchField, on, 32f)
-                    i == sourceSlot -> KnobFocus.frame(sourceBtn, on, 32f)
-                    i == sortSlot -> KnobFocus.frame(sortButton, on, 32f)
-                    i == newSlot -> KnobFocus.frame(newRecipeBtn, on, 32f)
-                    i in chipsStart until chipsStart + chipCount -> {
-                        val chip = chipViews[i - chipsStart]
-                        KnobFocus.frame(chip, on, 40f)
-                        if (on) showChip(chip)
-                    }
+            when {
+                i == searchSlot -> KnobFocus.frame(searchField, on, 32f)
+                i == sourceSlot -> KnobFocus.frame(sourceBtn, on, 32f)
+                i == sortSlot -> KnobFocus.frame(sortButton, on, 32f)
+                i == newSlot -> KnobFocus.frame(newRecipeBtn, on, 32f)
+                i < cardsStart -> {
+                    val chip = chipViews[i - chipsStart]
+                    KnobFocus.frame(chip, on, 40f)
+                    if (on) showChip(chip)
                 }
-            } else {
-                framedCard = if (on) i else -1
-                refreshFrames()
-                if (on) follow(i)
+                else -> {
+                    val pos = i - cardsStart
+                    framedCard = if (on) pos else -1
+                    refreshFrames()
+                    if (on) follow(pos)
+                }
             }
         }
         override fun activate(i: Int) {
-            if (navZone == Zone.TOP) {
-                when {
-                    i == searchSlot -> a.showKeyboard(input)
-                    i == sourceSlot -> openSource(byKnob = true)
-                    i == sortSlot -> openSort(byKnob = true)
-                    i == newSlot -> openNewRecipe()
-                    i in chipsStart until chipsStart + chipCount -> visibleChipList.getOrNull(i - chipsStart)?.let { tapChip(it) }
-                }
-            } else {
-                open(i)
+            when {
+                i == searchSlot -> a.showKeyboard(input)
+                i == sourceSlot -> openSource(byKnob = true)
+                i == sortSlot -> openSort(byKnob = true)
+                i == newSlot -> openNewRecipe()
+                i < cardsStart -> visibleChipList.getOrNull(i - chipsStart)?.let { tapChip(it) }
+                else -> open(i - cardsStart)
             }
         }
     }
