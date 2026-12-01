@@ -190,13 +190,13 @@ class CookScreen(a: MainActivity, private var recipe: Recipe, startStep: Int) : 
         left.addView(weighBox, Ui.lp(t = 12))
 
         val nav = Ui.horizontal(c)
-        prevBtn = Ui.button(c, tr("Précédent"), Ui.Style.GHOST, Icon.Kind.BACK, height = 64) { go(index - 1) }
+        prevBtn = Ui.button(c, tr("Précédent"), Ui.Style.GHOST, Icon.Kind.BACK, height = 64, textSize = 20f, padH = 16) { go(index - 1) }
         nav.addView(prevBtn)
         // Au milieu, loin de « Suivant » et du Stop de la barre machine (à droite) ; demande confirmation.
         nav.addView(Ui.spacer(c, weight = 1f), LinearLayout.LayoutParams(0, 1, 1f))
-        nav.addView(Ui.button(c, tr("Arrêter la recette"), Ui.Style.GHOST, Icon.Kind.STOP, height = 60, textSize = 17f) { askStop() })
+        nav.addView(Ui.button(c, tr("Arrêter la recette"), Ui.Style.GHOST, Icon.Kind.STOP, height = 64, textSize = 20f, padH = 16) { askStop() })
         nav.addView(Ui.spacer(c, weight = 1f), LinearLayout.LayoutParams(0, 1, 1f))
-        nextBtn = Ui.button(c, tr("Suivant"), Ui.Style.SECONDARY, Icon.Kind.FORWARD, height = 64) { next() }
+        nextBtn = Ui.button(c, tr("Suivant"), Ui.Style.SECONDARY, Icon.Kind.FORWARD, height = 64, textSize = 20f, padH = 16) { next() }
         nextLabel = nextBtn.getChildAt(1) as TextView
         nav.addView(nextBtn)
         left.addView(nav, Ui.lp(t = 14))
