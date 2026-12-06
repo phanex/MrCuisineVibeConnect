@@ -609,6 +609,16 @@ class RecipesScreen(
         return false
     }
 
+    private fun firstVisibleCard(): Int {
+        val first = grid.firstVisiblePosition
+        val minVisible = Ui.u(if (compactCards) 40 else 146)
+        for (i in 0 until grid.childCount) {
+            val child = grid.getChildAt(i) ?: continue
+            if (child.bottom >= minVisible) return (first + i).coerceIn(0, results.size - 1)
+        }
+        return first.coerceIn(0, results.size - 1)
+    }
+
     /**
      * Level 2 rotary focus: Search / Source / Sort / New Recipe, then filter chips, then recipe cards
      * starting at [entryCard]. Rotating backward from [entryCard] jumps directly into filters/search.

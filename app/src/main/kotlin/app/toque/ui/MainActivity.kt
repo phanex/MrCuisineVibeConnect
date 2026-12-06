@@ -101,7 +101,6 @@ class MainActivity : Activity() {
     lateinit var updates: UpdateAlert
         private set
     private var swallowTouch = false
-    private var swallowKnobPress = false
     var knobListener: ((KeyEvent) -> Unit)? = null
     private var knobLongHandled = false
     private var lastKnobPressTime = 0L
