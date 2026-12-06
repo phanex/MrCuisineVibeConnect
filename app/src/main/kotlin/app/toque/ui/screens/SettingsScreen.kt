@@ -96,7 +96,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private val followAdb: () -> Unit = { renderAdbDot() }
     private lateinit var companionText: TextView
     private lateinit var emulateBox: LinearLayout
-    private lateinit var programsText: TextView
     private lateinit var phonesBox: LinearLayout
     /** Point sur « Avancé » et phrase au-dessus de « Machine » : tant que Toque ne pilote pas le vrai moteur. */
     private lateinit var modeDot: View
@@ -586,20 +585,94 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         bowl.addView(button, Ui.lp(Ui.WRAP, Ui.WRAP, l = 16))
         p.addView(bowl, Ui.lp(t = 2, b = 8))
 
+        // Programmes affichés (#130) et leur ordre : au moins un reste visible, ▲ ▼ déplacent d'un cran.
         group(p, tr("Programmes"))
-        val progInfo = Ui.vertical(c)
-        progInfo.addView(Ui.text(c, tr("Programmes affichés sur l'écran Programmes :"), 18f, Ui.TEXT))
-        programsText = hint("")
-        progInfo.addView(programsText, Ui.lp(t = 4))
-        p.addView(setting(progInfo, Ui.button(c, tr("Choisir"), Ui.Style.SECONDARY, height = 52, textSize = 18f) {
-            a.push(VisibleProgramsScreen(a))
-        }), Ui.lp(t = 8, b = 8))
-        refreshPrograms()
+        // Le titre du groupe et, à sa droite, le bouton d'ordre d'origine (montré seulement si l'ordre a changé).
+        val title = p.getChildAt(p.childCount - 1)
+        p.removeView(title)
+        val list = Ui.vertical(c)
+        val reset = Ui.button(c, tr("Ordre par défaut"), Ui.Style.SECONDARY, height = 40, textSize = 16f) {
+            a.prefs.programOrder = emptyList()
+            renderPrograms(list, it, null)
+        }
+        // Titre et sous-titre à gauche, le bouton centré sur les deux.
+        val texts = Ui.vertical(c)
+        texts.addView(title, Ui.lp())
+        texts.addView(hint(tr("Programmes affichés sur l'écran Programmes :")), Ui.lp(t = 4))
+        val head = Ui.horizontal(c)
+        head.addView(texts, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        head.addView(reset, Ui.lp(Ui.WRAP, Ui.WRAP))
+        p.addView(head, Ui.lp(t = 14, b = 4))
+        // La liste déborde de la marge de la page (24 de chaque côté) pour que le clignotement aille de bord à bord.
+        p.clipChildren = false
+        list.clipChildren = false
+        p.addView(list, Ui.lp(l = -24, r = -24))
+        renderPrograms(list, reset, null)
 
         // Cuisson manuelle : remettre le réglage d'ouverture après une cuisson.
         group(p, tr("Cuisson manuelle"))
         p.addView(toggle(tr("Réinitialiser après cuisson manuelle"), a.prefs.resetManualAfterCook) { a.prefs.resetManualAfterCook = it }, Ui.lp(t = 8))
         p.addView(hint(tr("Après une cuisson manuelle, le bouton OK remet la durée, la température et la vitesse à leur réglage d'ouverture.")), Ui.lp(t = 4, b = 8))
+    }
+
+    /** Les lignes de la liste des programmes : ▲ ▼, le nom, l'interrupteur « affiché ». [moved] : la ligne à mettre en évidence. */
+    private fun renderPrograms(list: LinearLayout, reset: View, moved: Feature?) {
+        val features = ProgramsScreen.features(a.prefs.programOrder, a.prefs)
+        list.removeAllViews()
+        reset.visibility = if (features == ProgramsScreen.availableFeatures(a.prefs)) View.GONE else View.VISIBLE
+        fun move(f: Feature, by: Int) {
+            val order = features.toMutableList()
+            val i = order.indexOf(f)
+            val j = i + by
+            if (j !in order.indices) return
+            order[i] = order[j]
+            order[j] = f
+            a.prefs.programOrder = order.map { it.name }
+            renderPrograms(list, reset, f)
+        }
+        for ((i, f) in features.withIndex()) {
+            val hidden = f.name in a.prefs.hiddenPrograms
+            // Zone tactile sur toute la hauteur de la ligne ; le rond (38) y est centré, à 8 des deux côtés.
+            fun arrow(symbol: String, up: Boolean, enabled: Boolean): View =
+                FrameLayout(c).apply {
+                    val disc = FrameLayout(c).apply {
+                        addView(Ui.text(c, symbol, 16f, Ui.TEXT), Ui.flp(Ui.WRAP, Ui.WRAP, Gravity.CENTER))
+                        background = Ui.pressable(Ui.round(Ui.SURFACE3, 19f), 19f)
+                        isDuplicateParentStateEnabled = true
+                    }
+                    addView(disc, Ui.flp(Ui.u(38), Ui.u(38), Gravity.CENTER))
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = if (up) tr("Monter %s", f.label) else tr("Descendre %s", f.label)
+                    setOnClickListener { move(f, if (up) -1 else 1) }
+                    Ui.setButtonEnabled(this, enabled)
+                }
+            val row = toggle(f.label, !hidden) { on ->
+                val set = a.prefs.hiddenPrograms.toMutableSet()
+                if (on) set.remove(f.name) else set.add(f.name)
+                if (features.all { it.name in set }) {
+                    a.toast(tr("Gardez au moins un programme affiché"), Ui.WARN)
+                    // Remet l'interrupteur sur « affiché » : rien n'a été enregistré.
+                } else {
+                    a.prefs.hiddenPrograms = set
+                }
+                renderPrograms(list, reset, null)
+            }
+            row.setPadding(Ui.u(24), 0, Ui.u(24), 0)
+            row.getChildAt(0).alpha = if (hidden) 0.55f else 1f
+            // Nom, 32, ▲, 0, ▼, 24, interrupteur (zones tactiles : rond de 38 + 8 de chaque côté).
+            val zone = Ui.u(38 + 16)
+            row.addView(arrow("\u25B2", true, i > 0), 1, Ui.lp(zone, Ui.MATCH, l = 32))
+            row.addView(arrow("\u25BC", false, i < features.size - 1), 2, Ui.lp(zone, Ui.MATCH))
+            (row.getChildAt(3).layoutParams as LinearLayout.LayoutParams).leftMargin = Ui.u(24)
+            if (f == moved) {
+                // Un clignotement de la couleur de l'appli, très transparent.
+                row.background = ColorDrawable((Ui.ACCENT and 0xFFFFFF) or 0x33000000)
+                row.postDelayed({ row.background = null }, 300)
+                row.post { row.requestRectangleOnScreen(android.graphics.Rect(0, -Ui.u(8), row.width, row.height + Ui.u(8)), false) }
+            }
+            list.addView(row, Ui.lp(t = 6))
+        }
     }
 
     private fun safetyPage(p: LinearLayout) {
@@ -747,7 +820,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         emulateBox = Ui.vertical(c)
         emulateBox.addView(toggle(tr("Émulation des programmes du Smart"), a.prefs.emulateSmartPrograms) { on ->
             a.prefs.emulateSmartPrograms = on
-            refreshPrograms()
         }, Ui.lp(t = 8))
         emulateBox.addView(hint(tr("Ajoute les programmes automatiques du Smart, adaptés aux paliers de température du Connect.")),
             Ui.lp(t = 4, b = 8))
@@ -1021,14 +1093,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         if (::emulateBox.isInitialized) {
             emulateBox.visibility = if (p == RobotProfiles.MC_CONNECT) View.VISIBLE else View.GONE
         }
-    }
-
-    private fun refreshPrograms() {
-        if (!::programsText.isInitialized) return
-        val avail = ProgramsScreen.availableFeatures(a.prefs)
-        val hidden = a.prefs.hiddenPrograms
-        val shown = avail.count { it.name !in hidden }.let { if (it == 0) avail.size else it }
-        programsText.text = tr("%d sur %d affichés", shown, avail.size)
     }
 
     private fun renderModes() {
@@ -1338,7 +1402,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         renderModes()
         renderMode()
         renderRobot()
-        refreshPrograms()
         renderAdbDot()
         refreshSync()
         renderAccount()
@@ -1484,70 +1547,5 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         private const val LIST_MARGIN = 8
         /** Défilement d'un cran de molette, en pixels de référence. */
         private const val KNOB_STEP = 120
-    }
-}
-
-/** Sub-screen for choosing which automatic programs are shown on ProgramsScreen. */
-class VisibleProgramsScreen(a: MainActivity) : Screen(a) {
-    override val title = tr("Choix des programmes")
-    private val list = Ui.vertical(c)
-    private lateinit var scroller: ScrollView
-
-    override fun build(): View {
-        val root = Ui.vertical(c)
-        root.setPadding(Ui.u(28), Ui.u(10), Ui.u(28), Ui.u(20))
-        list.setPadding(Ui.u(4), Ui.u(4), Ui.u(4), Ui.u(8))
-        renderList()
-        scroller = Ui.scroll(c, list)
-        root.addView(scroller, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
-
-        val bottom = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
-        bottom.addView(Ui.button(c, tr("Tout activer"), Ui.Style.SECONDARY, height = 56, textSize = 18f) {
-            a.prefs.hiddenPrograms = emptySet()
-            renderList()
-        }, Ui.lp(Ui.WRAP, Ui.WRAP, r = 12))
-        bottom.addView(Ui.button(c, tr("Tout désactiver"), Ui.Style.SECONDARY, height = 56, textSize = 18f) {
-            val avail = ProgramsScreen.availableFeatures(a.prefs)
-            a.prefs.hiddenPrograms = avail.drop(1).map { it.name }.toSet()
-            renderList()
-        }, Ui.lp(Ui.WRAP, Ui.WRAP))
-        bottom.addView(Ui.spacer(c, weight = 1f), LinearLayout.LayoutParams(0, 1, 1f))
-        bottom.addView(Ui.button(c, tr("OK"), Ui.Style.PRIMARY, Icon.Kind.CHECK, height = 56, textSize = 20f) {
-            a.back()
-        }, Ui.lp(Ui.u(160), Ui.WRAP))
-        root.addView(bottom, Ui.lp(t = 14))
-        return root
-    }
-
-    private fun renderList() {
-        list.removeAllViews()
-        val avail = ProgramsScreen.availableFeatures(a.prefs)
-        val hidden = a.prefs.hiddenPrograms
-        for (f in avail) {
-            val visible = f.name !in hidden
-            val row = SettingsScreen.toggleRow(c, f.label, visible) { on ->
-                val next = a.prefs.hiddenPrograms.toMutableSet()
-                if (on) {
-                    next.remove(f.name)
-                } else {
-                    val remaining = avail.count { it.name != f.name && it.name !in next }
-                    if (remaining == 0) {
-                        a.toast(tr("Gardez au moins un programme affiché"), Ui.WARN)
-                        renderList()
-                        return@toggleRow
-                    }
-                    next.add(f.name)
-                }
-                a.prefs.hiddenPrograms = next
-            }
-            row.setPadding(Ui.u(18), Ui.u(8), Ui.u(18), Ui.u(8))
-            row.background = Ui.round(Ui.SURFACE, 18f, Ui.STROKE, 1f)
-            list.addView(row, Ui.lp(Ui.MATCH, Ui.WRAP, b = 10))
-        }
-    }
-
-    override fun onKnob(delta: Int): Boolean {
-        scroller.smoothScrollBy(0, delta * Ui.u(96))
-        return true
     }
 }

@@ -88,7 +88,7 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
     }
     private val progs = run {
         val hidden = a.prefs.hiddenPrograms
-        val order = features(a.prefs.programOrder)
+        val order = features(a.prefs.programOrder, a.prefs)
         available.filter { it.feature.name !in hidden || (openOnCleaning && it.feature == Feature.CLEANING) }.ifEmpty { available }
             .sortedBy { order.indexOf(it.feature).let { idx -> if (idx >= 0) idx else Int.MAX_VALUE } }
     }.onEach { p ->
@@ -130,8 +130,8 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
          * Les programmes du robot dans l'ordre choisi (Réglages › Cuisson et balance) : d'abord ceux de [saved],
          * puis les autres (nouveaux, ou d'un autre robot) à la fin, dans l'ordre d'origine. Un nom inconnu est ignoré.
          */
-        fun features(saved: List<String>): List<Feature> {
-            val base = features()
+        fun features(saved: List<String>, prefs: app.toque.Prefs? = null): List<Feature> {
+            val base = if (prefs != null) availableFeatures(prefs) else features()
             val chosen = saved.mapNotNull { n -> base.firstOrNull { it.name == n } }.distinct()
             return chosen + base.filter { it !in chosen }
         }
