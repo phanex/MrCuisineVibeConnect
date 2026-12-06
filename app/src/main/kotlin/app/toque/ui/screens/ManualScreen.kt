@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.toque.core.i18n.tr
 import app.toque.core.machine.Accessory
+import app.toque.core.machine.DurationSteps
 import app.toque.core.machine.JobKind
 import app.toque.core.machine.JobState
 import app.toque.core.machine.Limits
@@ -47,10 +48,13 @@ class ManualScreen(
     private val caps = RobotProfiles.active.capabilities
     // Le même départ que l'éditeur d'étape du téléphone (StepSettings.manualStart) : température de la
     // table juste en dessous, vitesse 0 seulement avec une température et si le robot le permet.
-    private val manualLimits = ManualLimits(temperaturesC = caps.temperaturesC, heatNoStir = caps.has(Feature.HEAT_NO_STIR))
+    private val manualLimits = ManualLimits(temperaturesC = caps.temperaturesC, heatNoStir = caps.has(Feature.HEAT_NO_STIR),
+        durationSteps = DurationSteps.of(a.prefs.durationSteps))
     /** Pendant un yaourt suivi ici : sa durée maximale (12 h), sinon toucher un réglage le ramènerait à 99 min. */
     private val fermentLimits = manualLimits.copy(maxSeconds = (Limits.MAX_MS_FERMENT / 1000).toInt())
     private var set = app.toque.core.recipes.StepSettings.manualStart(preset, manualLimits)
+    /** Réglage d'ouverture, pour le remettre après une cuisson manuelle. */
+    private val initialSet = set
     private val seconds get() = set.seconds
     private val tempLevel get() = set.tempLevel
     /** °C réglés (40 °C sur le Smart compris) ; 0 = sans chauffe. */
@@ -77,6 +81,8 @@ class ManualScreen(
     private lateinit var turbo: HoldButton
     private var live = false
     private var wasLive = false
+    /** Le snapshot précédent portait une cuisson manuelle terminée (FINISHED). */
+    private var wasEnded = false
     /** Cuisson manuelle à une phase en cours, au démarrage ou en pause : les cartes la suivent et la règlent. */
     private var following = false
     private var wasFollowing = false
@@ -127,7 +133,8 @@ class ManualScreen(
         root.addView(left, LinearLayout.LayoutParams(0, Ui.MATCH, 1f).apply { rightMargin = Ui.u(20) })
 
         val right = Ui.vertical(c, Gravity.CENTER_HORIZONTAL)
-        right.background = Ui.round(Ui.SURFACE, 26f)
+        right.background = if (Ui.theme.raisedControls) Ui.reliefSurface(26f) else Ui.round(Ui.SURFACE, 26f)
+        if (Ui.theme.raisedControls) right.elevation = Ui.uf(Ui.theme.cardElevation)
         right.setPadding(Ui.u(18), Ui.u(14), Ui.u(18), Ui.u(18))
         ring = TempRing(c)
         right.addView(ring, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
@@ -140,6 +147,8 @@ class ManualScreen(
         right.addView(weightBox, Ui.lp(Ui.WRAP, Ui.WRAP, t = 14))
         hint = Ui.text(c, "", 16f, Ui.WARN).apply { gravity = Gravity.CENTER }
         right.addView(hint, Ui.lp(Ui.MATCH, Ui.WRAP, t = 8))
+        val balanceBtn = Ui.button(c, tr("Balance"), Ui.Style.SECONDARY, Icon.Kind.SCALE, height = 64, textSize = 18f) { a.push(ScaleScreen(a)) }
+        right.addView(balanceBtn, Ui.lp(Ui.MATCH, Ui.WRAP, t = 8))
         startBtn = if (onPick != null) Ui.button(c, tr("Utiliser ce réglage"), Ui.Style.PRIMARY, Icon.Kind.CHECK, height = 80, textSize = 22f) { start() }
         else Ui.button(c, tr("Démarrer"), Ui.Style.PRIMARY, Icon.Kind.PLAY, height = 80, textSize = 24f) { start() }
         right.addView(startBtn, Ui.lp(Ui.MATCH, Ui.WRAP, t = 12))
@@ -354,6 +363,14 @@ class ManualScreen(
             weightIcon.visibility = View.GONE
         }
         if (onPick != null) return
+        val ended = s.kind?.name == "MANUAL" && (s.state == JobState.FINISHED || s.state == JobState.ABORTED)
+        if (wasEnded && s.kind == null) {
+            if (a.prefs.resetManualAfterCook) {
+                set = initialSet.copy(limits = manualLimits)
+                refresh()
+            }
+        }
+        wasEnded = ended
         val manualJob = s.kind?.name == "MANUAL" && (s.state == JobState.RUNNING || s.state == JobState.STARTING || s.state == JobState.PAUSED)
         live = manualJob && s.state != JobState.PAUSED
         following = manualJob && s.phaseCount == 1
@@ -425,28 +442,32 @@ class ManualScreen(
 
     override fun onKnobPress(): Boolean {
         val s = a.snapshot
-        if (s.state == JobState.RUNNING || s.state == JobState.STARTING) {
-            a.machine.pause { a.refusal(it) }
-            editing = false
-            refresh()
-            return true
-        }
-        when (selected) {
-            in 0..2 -> {
-                editing = !editing
+        when (s.state) {
+            JobState.RUNNING, JobState.STARTING -> {
+                a.machine.pause { a.refusal(it) }
+                editing = false
                 refresh()
             }
-            3 -> {
-                setReverse(!reverse)
-                refresh()
-            }
-            4 -> {
-                setAccessory(if (accessory == Accessory.BLADE) Accessory.WHISK else Accessory.BLADE)
-                refresh()
-            }
-            5 -> {
-                if (startBtn.isEnabled && startBtn.visibility == View.VISIBLE) {
-                    start()
+            // Le bouton OK du robot efface un programme terminé ou arrêté ; le reset du réglage
+            // se fait ensuite sur l'instantané sans programme (voir onSnapshot).
+            JobState.FINISHED, JobState.ABORTED -> a.machine.clearFinished()
+            else -> when (selected) {
+                in 0..2 -> {
+                    editing = !editing
+                    refresh()
+                }
+                3 -> {
+                    setReverse(!reverse)
+                    refresh()
+                }
+                4 -> {
+                    setAccessory(if (accessory == Accessory.BLADE) Accessory.WHISK else Accessory.BLADE)
+                    refresh()
+                }
+                5 -> {
+                    if (startBtn.isEnabled && startBtn.visibility == View.VISIBLE) {
+                        start()
+                    }
                 }
             }
         }

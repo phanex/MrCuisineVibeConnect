@@ -17,11 +17,14 @@ import android.widget.ScrollView
 import android.widget.TextView
 import app.toque.Prefs
 import app.toque.TimeSync
+import app.toque.adb.AdbWifi
+import app.toque.adb.AdbWifiJob
 import app.toque.companion.RobotCompanion
 import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
 import app.toque.core.machine.RootShell
 import app.toque.core.machine.Snapshot
+import app.toque.core.robot.Feature
 import app.toque.core.robot.RobotProfiles
 import app.toque.core.time.ZoneLookup
 import app.toque.core.update.Release
@@ -90,12 +93,15 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private lateinit var keyboardBox: LinearLayout
     private val keyboards by lazy { Keyboards(a) }
     private val followKeyboards: () -> Unit = { refreshKeyboards() }
+    private val followAdb: () -> Unit = { renderAdbDot() }
     private lateinit var companionText: TextView
     private lateinit var emulateBox: LinearLayout
     private lateinit var programsText: TextView
     private lateinit var phonesBox: LinearLayout
     /** Point sur « Avancé » et phrase au-dessus de « Machine » : tant que Toque ne pilote pas le vrai moteur. */
     private lateinit var modeDot: View
+    /** Point vert sur la case « ADB par Wi-Fi » de « Avancé » quand il est ouvert. */
+    private lateinit var adbDot: View
     private lateinit var modeText: TextView
     private var unsubCompanion: (() -> Unit)? = null
     private var settingTime = false
@@ -133,6 +139,8 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         // ---- À droite, une page par famille dans une même carte : seule celle de la famille ouverte se voit.
         val box = Ui.vertical(c)
         box.setPadding(Ui.u(24), Ui.u(6), Ui.u(24), Ui.u(10))
+        box.clipToPadding = false
+        box.clipChildren = false
         for (f in families) {
             val page = Ui.vertical(c)
             pages += page
@@ -254,11 +262,15 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     // ------------------------------------------------------------------ les pages
 
     private fun screenPage(p: LinearLayout) {
+        group(p, tr("Démarrage"))
+        p.addView(toggle(tr("Ouvrir sur la cuisson manuelle"), a.prefs.startManual) { a.prefs.startManual = it }, Ui.lp(t = 8))
+        p.addView(hint(tr("Au démarrage, Toque ouvre directement la cuisson manuelle, comme l'appli d'origine ; le bouton retour ramène à l'accueil.")),
+            Ui.lp(t = 4, b = 8))
         group(p, tr("Apparence"))
-        val themes = listOf("dark" to tr("Mode sombre"), "light" to tr("Mode clair"))
-        p.addView(choice(tr("Thème"), dropdown(themes, if (a.prefs.lightTheme) "light" else "dark") { code ->
-            val light = code == "light"
-            if (light != a.prefs.lightTheme) a.applyTheme(light)
+        // Persist stable IDs; labels are resolved in the current interface language.
+        val themes = Ui.themes.map { it.id to it.displayName }
+        p.addView(choice(tr("Thème"), dropdown(themes, a.prefs.themeId) { id ->
+            a.applyTheme(id)
         }), Ui.lp(t = 8, b = 8))
         line(p)
         // Couleur d'accent : les dix d'origine sur une ligne ; toute autre couleur par la roue. Une couleur
@@ -274,6 +286,10 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         val ten = Ui.horizontal(c)
         for (color in Ui.ACCENTS) ten.addView(swatch(color), LinearLayout.LayoutParams(Ui.u(52), Ui.u(52)).apply { rightMargin = Ui.u(12) })
         p.addView(ten, Ui.lp(t = 10, b = 10))
+        p.addView(Ui.button(c, tr("Réinitialiser les couleurs"), Ui.Style.SECONDARY, height = 52, textSize = 18f) {
+            a.resetThemeColours()
+        }, Ui.lp(t = 4))
+        p.addView(hint(tr("Rétablit les couleurs du thème sans modifier la lumière de la molette.")), Ui.lp(t = 4, b = 8))
         // L'image de l'anneau se prépare déjà (une fois par processus) : la roue s'ouvre complète.
         AccentWheel.Ring.get(Ui.u(AccentWheelScreen.RING)) {}
 
@@ -312,6 +328,16 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         line(p)
         // Les touches que la molette envoie : à côté de ses autres réglages (c'était dans « Avancé »).
         p.addView(link(tr("Bouton rotatif")) { a.push(KnobScreen(a)) })
+        line(p)
+        // Pas de la durée en cuisson manuelle, à chaque cran de la molette ou appui sur + / −.
+        val durationSteps = listOf(
+            "toque" to tr("Toque : 5 s, 30 s, 1 min"),
+            "original" to tr("D'origine : 1 s, 10 s, 30 s, 1 min"),
+            "fine" to tr("Fin : 1 s, 30 s, 1 min"),
+        )
+        p.addView(choice(tr("Pas de la durée"), dropdown(durationSteps, a.prefs.durationSteps) { a.prefs.durationSteps = it }), Ui.lp(t = 8))
+        p.addView(hint(tr("Toque : 5 s jusqu'à 1 min, 30 s jusqu'à 10 min, puis 1 min. D'origine, comme le robot d'usine : 1 s jusqu'à 1 min, 10 s jusqu'à 5 min, 30 s jusqu'à 20 min, puis 1 min. Fin : 1 s jusqu'à 1 min, puis comme Toque. Durée minimale : 5 s.")),
+            Ui.lp(t = 4, b = 8))
 
         group(p, tr("Sons"))
         p.addView(toggle(tr("Activer les sons"), a.prefs.sound) { a.prefs.sound = it }, Ui.lp(t = 8, b = 8))
@@ -522,6 +548,15 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         p.addView(toggle(tr("Tare automatique aux étapes de pesée des recettes"), a.prefs.autoTareSteps) { a.prefs.autoTareSteps = it }, Ui.lp(t = 8))
         p.addView(hint(tr("En passant à une étape « Pesez… », la balance repart de zéro : seul ce que vous ajoutez est compté. Jamais pendant un programme.")),
             Ui.lp(t = 4, b = 8))
+        // Vapeur : seulement sur un robot qui mesure la température du bol (le Smart garde son propre programme).
+        if (a.prefs.robot.capabilities.measuresTemperature) {
+            line(p)
+            p.addView(toggle(tr("Préchauffer avant la cuisson vapeur (jusqu'à l'ébullition, 10 min au plus)"), a.prefs.steamPreheat) {
+                a.prefs.steamPreheat = it
+            }, Ui.lp(t = 8))
+            p.addView(hint(tr("Comme l'appli d'origine, le temps de cuisson vapeur ne commence qu'une fois l'eau à ébullition : les durées des recettes sont écrites pour cela. Le préchauffage peut être passé pendant qu'il chauffe.")),
+                Ui.lp(t = 4, b = 8))
+        }
 
         // Balance (0.8.2) : zéro au retour du bol vide.
         group(p, tr("Balance"))
@@ -560,6 +595,11 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             a.push(VisibleProgramsScreen(a))
         }), Ui.lp(t = 8, b = 8))
         refreshPrograms()
+
+        // Cuisson manuelle : remettre le réglage d'ouverture après une cuisson.
+        group(p, tr("Cuisson manuelle"))
+        p.addView(toggle(tr("Réinitialiser après cuisson manuelle"), a.prefs.resetManualAfterCook) { a.prefs.resetManualAfterCook = it }, Ui.lp(t = 8))
+        p.addView(hint(tr("Après une cuisson manuelle, le bouton OK remet la durée, la température et la vitesse à leur réglage d'ouverture.")), Ui.lp(t = 4, b = 8))
     }
 
     private fun safetyPage(p: LinearLayout) {
@@ -740,21 +780,32 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         renderModes()
         line(p)
 
-        // Les outils, deux par ligne ; le dernier, seul sur la sienne, en prend toute la largeur.
+        // Les outils, deux par ligne (une ligne incomplète laisse son dernier prendre toute la largeur).
+        val adb = tr("ADB par Wi-Fi")
         val tools = listOf<Pair<String, () -> Unit>>(
             tr("Diagnostic de la base moteur") to { a.push(DiagnosticsScreen(a)) },
             tr("Journal") to { a.push(LogScreen(a)) },
             tr("Paramètres Android") to { a.openAndroidSettings() },
             // Régler Magisk (ses notifications pendant la cuisine, par exemple) sans PC ; un nom propre, pas traduit.
             "Magisk" to { a.openMagisk() },
+            // ADB par Wi-Fi (#63) : à côté de la dernière case, la page ne grandit pas.
+            adb to { a.push(AdbWifiScreen(a)) },
             tr("Revenir à l'appli d'origine") to { restoreVendor() },
         )
         for (pair in tools.chunked(2)) {
             val two = Ui.horizontal(c)
-            for ((i, tool) in pair.withIndex())
-                two.addView(tile(tool.first, tool.second), LinearLayout.LayoutParams(0, Ui.u(52), 1f).apply { if (i == 0 && pair.size > 1) rightMargin = Ui.u(8) })
+            for ((i, tool) in pair.withIndex()) {
+                val t = tile(tool.first, tool.second)
+                if (tool.first == adb) {
+                    // Un point tant qu'ADB par Wi-Fi est ouvert, d'après le dernier état lu (aucune commande root ici).
+                    adbDot = View(c).apply { background = Ui.round(Ui.OK, 5f); contentDescription = tr("Activé") }
+                    t.addView(adbDot, t.childCount - 1, LinearLayout.LayoutParams(Ui.u(10), Ui.u(10)).apply { rightMargin = Ui.u(10) })
+                }
+                two.addView(t, LinearLayout.LayoutParams(0, Ui.u(52), 1f).apply { if (i == 0 && pair.size > 1) rightMargin = Ui.u(8) })
+            }
             p.addView(two, Ui.lp(t = 8))
         }
+        renderAdbDot()
         p.addView(Ui.spacer(c, h = 8))
         line(p)
 
@@ -822,6 +873,12 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     }
 
     private fun openWheel() = a.push(AccentWheelScreen(a))
+
+    /** Le point de la case « ADB par Wi-Fi » : le dernier état lu par son écran, sans commande root. */
+    private fun renderAdbDot() {
+        adbDot.background = Ui.round(Ui.OK, 5f)
+        adbDot.visibility = if (AdbWifi.active) View.VISIBLE else View.GONE
+    }
 
     /** Pastille de couleur : un disque, entouré et coché quand c'est la couleur en cours. */
     private fun swatch(color: Int, onPick: (() -> Unit)? = null): View {
@@ -1282,6 +1339,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         renderMode()
         renderRobot()
         refreshPrograms()
+        renderAdbDot()
         refreshSync()
         renderAccount()
         refreshSite()
@@ -1293,6 +1351,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         unsubMealie = a.app.mealie.onChange { refreshMealie() }
         refreshStandby()
         KeyboardJob.onChange = followKeyboards
+        AdbWifiJob.onChange = followAdb
         // Retour des réglages d'un clavier (ou d'un autre écran) : la liste a pu changer.
         if (family == Family.LANGUAGE_TIME) refreshKeyboards()
         refreshCompanion()
@@ -1320,6 +1379,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     override fun onHide() {
         openList?.dismiss()
         if (KeyboardJob.onChange === followKeyboards) KeyboardJob.onChange = null
+        if (AdbWifiJob.onChange === followAdb) AdbWifiJob.onChange = null
         unsubRecipes?.invoke()
         unsubRecipes = null
         unsubSync?.invoke()

@@ -463,6 +463,9 @@ class CookScreen(a: MainActivity, private var recipe: Recipe, startStep: Int) : 
             startBtn = Ui.button(c, tr("Lancer"), Ui.Style.PRIMARY, Icon.Kind.PLAY, height = 66, textSize = 23f) { launch() }
             panel.addView(startBtn)
         }
+        if (m.program != StepProgram.MANUAL) {
+            panel.addView(manualButton(46, 16f), Ui.lp(t = 6))
+        }
         val blocked = violations.isNotEmpty() || (step.needsReview && index !in reviewed)
         Ui.setButtonEnabled(startBtn, !blocked)
 
@@ -613,7 +616,17 @@ class CookScreen(a: MainActivity, private var recipe: Recipe, startStep: Int) : 
                 IngredientsCard.show(a, recipe)
             }, Ui.lp(t = 8))
         }
+        panel.addView(manualButton(56, 17f), Ui.lp(t = 8))
     }
+
+    /**
+     * Cuisson manuelle par-dessus la recette (#149, raffale31 : étapes Mealie sans réglage reconnu) : le
+     * retour ramène à cette même étape, la recette reste ouverte.
+     */
+    private fun manualButton(height: Int, size: Float): View =
+        Ui.button(c, tr("Cuisson manuelle"), Ui.Style.GHOST, Icon.Kind.KNOB, height = height, textSize = size) {
+            a.push(ManualScreen(a))
+        }
 
     /** « Minuteur 30 min » à lancer, ou celui de cette étape qui tourne (un appui ouvre les minuteurs). */
     private fun refreshOffer() {
@@ -774,7 +787,9 @@ class CookScreen(a: MainActivity, private var recipe: Recipe, startStep: Int) : 
         if (mine && ps != null) {
             ps.setTextColor(Ui.TEXT2)
             ps.text = when (s.state) {
-                JobState.RUNNING, JobState.STARTING -> tr("En cours… reste %s", Ui.clock(s.remainingMs))
+                JobState.RUNNING, JobState.STARTING ->
+                    if (s.preheating) tr("Préchauffage jusqu'à l'ébullition, puis %s de cuisson", Ui.clock(s.remainingMs))
+                    else tr("En cours… reste %s", Ui.clock(s.remainingMs))
                 JobState.STOPPING -> tr("Arrêt du moteur…")
                 JobState.PAUSED -> tr("En pause")
                 JobState.FINISHED -> tr("Terminé")

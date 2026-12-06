@@ -89,7 +89,9 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
             State.EDITING -> Ui.ACCENT to 3.5f
         }
         val fg = if (focusState == State.EDITING) Ui.ACCENT_INK else Ui.TEXT2
-        background = Ui.round(Ui.SURFACE, 26f, strokeColor, strokeWidth)
+        background = if (Ui.theme.raisedControls) Ui.reliefSurface(26f, selected = focusState != State.IDLE)
+            else Ui.round(Ui.SURFACE, 26f, strokeColor, strokeWidth)
+        if (Ui.theme.raisedControls) elevation = Ui.uf(Ui.theme.cardElevation)
         iconView.color = fg
         unitView.setTextColor(fg)
         valueView.setTextColor(if (focusState == State.EDITING && baseValueColor == Ui.TEXT) Ui.ACCENT_INK else baseValueColor)

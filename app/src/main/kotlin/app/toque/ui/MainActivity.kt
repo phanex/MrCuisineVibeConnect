@@ -33,6 +33,7 @@ import app.toque.core.machine.Accessory
 import app.toque.core.machine.EventType
 import app.toque.core.machine.Limits
 import app.toque.core.machine.JobSpec
+import app.toque.core.machine.Programs
 import app.toque.core.machine.MachineEvent
 import app.toque.core.machine.PauseReason
 import app.toque.core.machine.RootShell
@@ -112,6 +113,8 @@ class MainActivity : Activity() {
             back()
         }
     }
+    /** Appui de molette pris par une fenêtre (fermée à l'appui) : son relâchement ne va pas à l'écran dessous (#150). */
+    private var swallowKnobPress = false
     private lateinit var timerAlarm: TimerAlarm
     private var unsubscribeTimers: (() -> Unit)? = null
     private var activityStopped = false
@@ -182,6 +185,11 @@ class MainActivity : Activity() {
         app.companion?.refreshRobot()
         SyncService.schedule(this)
         push(HomeScreen(this))
+        // L'appli d'origine ouvre sur la cuisson manuelle. L'accueil reste dessous : le bouton
+        // retour y ramène, et les cartes de l'accueil continuent de suivre la cuisson. Seulement au
+        // démarrage de Toque : pas quand l'activité est recréée (langue, thème) ni sous les Réglages rouverts.
+        if (prefs.startManual && !startScreenShown && !reopenSettings) push(ManualScreen(this))
+        startScreenShown = true
         if (reopenSettings) {
             reopenSettings = false
             push(SettingsScreen.reopened(this))
@@ -324,7 +332,7 @@ class MainActivity : Activity() {
     /** Applique la couleur d'accent choisie : comme pour la langue, l'interface est reconstruite. */
     fun applyAccent(color: Int) {
         prefs.accentColor = color
-        Ui.setAccent(color)
+        Ui.applyPreferences(prefs)
         reopenSettings = true
         recreate()
     }
@@ -332,8 +340,24 @@ class MainActivity : Activity() {
     /** Applique le thème clair ou sombre : l'interface est reconstruite, on revient aux réglages. */
     fun applyTheme(light: Boolean) {
         prefs.lightTheme = light
-        Ui.setTheme(light)
-        Ui.setAccent(prefs.accentColor)
+        Ui.applyPreferences(prefs)
+        reopenSettings = true
+        recreate()
+    }
+
+    /** Persist named selection before rebuilding and return to the current settings page. */
+    fun applyTheme(id: String) {
+        prefs.selectTheme(id)
+        Ui.applyPreferences(prefs)
+        reopenSettings = true
+        recreate()
+    }
+
+    /** Reset only screen colours; knob preferences remain owned by their own settings page. */
+    fun resetThemeColours() {
+        if (prefs.accentColor == 0) return
+        prefs.resetThemeColours()
+        Ui.applyPreferences(prefs)
         reopenSettings = true
         recreate()
     }
@@ -354,8 +378,7 @@ class MainActivity : Activity() {
                 tr("Le robot n'est pas sur son écran d'accueil : revenez-y sur le robot, puis réessayez"))
         if (light != null) prefs.lightTheme = light
         if (accent != null) prefs.accentColor = accent
-        Ui.setTheme(prefs.lightTheme)
-        Ui.setAccent(if (prefs.accentColor != 0) prefs.accentColor else Ui.ACCENTS[0])
+        Ui.applyPreferences(prefs)
         // Pas de reopenSettings : l'accueil reste l'écran du robot.
         recreate()
         return CommandResult.OK
@@ -730,12 +753,17 @@ class MainActivity : Activity() {
             if (k == PRESS && s != null && currentFocus !is EditText) {
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     if (event.repeatCount == 0) {
+                        swallowKnobPress = false
                         knobLongHandled = false
                         main.postDelayed(knobLongPressRunnable, 500L)
                     }
                     return true
                 } else if (event.action == KeyEvent.ACTION_UP) {
                     main.removeCallbacks(knobLongPressRunnable)
+                    if (swallowKnobPress) {
+                        swallowKnobPress = false
+                        return true
+                    }
                     if (!knobLongHandled) {
                         val now = android.os.SystemClock.uptimeMillis()
                         if (now - lastKnobPressTime < 350L && s.onKnobDoubleClick()) {
@@ -963,7 +991,9 @@ class MainActivity : Activity() {
      * Démarre un programme ; si le contenu est chaud, demande d'abord la confirmation
      * de mixage (comme l'appli d'origine, mais avant tout mouvement).
      */
-    fun startJob(spec: JobSpec, onHotConfirmed: () -> Unit = {}, onHotAsked: () -> Unit = {}, done: (Verdict) -> Unit = {}) {
+    fun startJob(requested: JobSpec, onHotConfirmed: () -> Unit = {}, onHotAsked: () -> Unit = {}, done: (Verdict) -> Unit = {}) {
+        // Vapeur (écran Programmes, étapes de recette) : préchauffage d'abord, si le réglage le demande.
+        val spec = if (prefs.steamPreheat) Programs.withSteamPreheat(requested) else requested
         machine.start(spec) { v ->
             if (!v.ok && v.has(SafetyPolicy.HOT_BLEND) && v.violations.size == 1) {
                 onHotAsked()
@@ -1207,6 +1237,8 @@ class MainActivity : Activity() {
 
     companion object {
         private var reopenSettings = false
+        /** L'écran de démarrage choisi (cuisson manuelle) a déjà été ouvert dans ce processus. */
+        private var startScreenShown = false
         private const val STORAGE_REQUEST = 7
         /** L'appli Magisk sous son nom d'origine (son réglage « Masquer l'appli » lui en donne un autre). */
         const val MAGISK_PACKAGE = "com.topjohnwu.magisk"

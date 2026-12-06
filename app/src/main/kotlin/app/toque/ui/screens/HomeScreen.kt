@@ -169,7 +169,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         left.addView(date, Ui.lp(t = 2))
 
         // Rappel tant que le bouton rotatif n'est ni réglé ni vu en marche.
-        knobChip = Ui.chip(c, tr("Bouton rotatif à régler"), Icon.Kind.WARNING, Ui.WARN, 0x33FFC14D, 18f)
+        knobChip = Ui.chip(c, tr("Bouton rotatif à régler"), Icon.Kind.WARNING, Ui.WARN, Ui.WARN_DIM, 18f)
         knobChip.isClickable = true
         knobChip.setOnClickListener { a.push(KnobSetupScreen(a)) }
         left.addView(knobChip, Ui.lp(Ui.WRAP, Ui.WRAP, t = 12))
@@ -179,7 +179,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val searchBar = Ui.horizontal(c, Gravity.CENTER_VERTICAL).apply {
             minimumHeight = Ui.u(50)
             setPadding(Ui.u(16), 0, Ui.u(16), 0)
-            background = Ui.pressable(Ui.round(Ui.SURFACE, 22f, Ui.STROKE, 1f), 22f)
+            background = Ui.pressable(if (Ui.theme.raisedControls) Ui.reliefSurface(22f, inset = true)
+                else Ui.round(Ui.SURFACE, 22f, Ui.STROKE, 1f), 22f)
             addView(Icon(c, Icon.Kind.SEARCH, Ui.TEXT2), LinearLayout.LayoutParams(Ui.u(22), Ui.u(22)).apply { rightMargin = Ui.u(12) })
             searchHint = Ui.ellipsize(Ui.text(c, tr("Rechercher une recette…"), 16f, Ui.TEXT2, Ui.REGULAR))
             addView(searchHint, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
@@ -321,6 +322,10 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val grid = Ui.vertical(c)
         val row1 = Ui.horizontal(c)
         val row2 = Ui.horizontal(c)
+        if (Ui.theme.raisedControls) {
+            // Let native shadows extend into existing tile gaps without moving the hit targets.
+            for (parent in listOf(grid, row1, row2)) { parent.clipChildren = false; parent.clipToPadding = false }
+        }
         val (t1, s1) = tile(0, Icon.Kind.BOOK, tr("Recettes")) { a.push(RecipesScreen(a)) }
         recipesSub = s1
         recipesTile = t1
@@ -430,7 +435,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         // Tuile géométriquement alignée : pastille centrée exactement entre le haut et le titre, zone de texte calée en bas.
         val t = Ui.vertical(c, Gravity.CENTER_HORIZONTAL)
         t.setPadding(Ui.u(14), Ui.u(14), Ui.u(14), Ui.u(14))
-        t.background = Ui.pressable(Ui.round(Ui.SURFACE, 26f, Ui.STROKE, 1f), 26f)
+        t.background = Ui.pressable(if (Ui.theme.raisedControls) Ui.reliefSurface(26f)
+            else Ui.round(Ui.SURFACE, 26f, Ui.STROKE, 1f), 26f)
+        if (Ui.theme.raisedControls) t.elevation = Ui.uf(Ui.theme.cardElevation)
 
         // Secteur supérieur : pastille 84x84 strictement centrée entre le bord haut et le titre
         // Le padding bas de 14dp compense le padding haut de la tuile (14dp), garantissant une équidistance optique parfaite.
@@ -438,8 +445,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             setPadding(0, 0, 0, Ui.u(14))
         }
         val badge = android.widget.FrameLayout(c)
-        badge.background = Ui.round(Ui.ACCENT, 44f)
-        badge.addView(Icon(c, icon, Ui.ON_ACCENT), Ui.flp(Ui.u(46), Ui.u(46), Gravity.CENTER))
+        if (!Ui.theme.raisedControls) badge.background = Ui.round(Ui.ACCENT, 44f)
+        badge.addView(Icon(c, icon, if (Ui.theme.raisedControls) { if (Ui.light) Ui.TEXT2 else Ui.ACCENT_INK } else Ui.ON_ACCENT),
+            Ui.flp(Ui.u(46), Ui.u(46), Gravity.CENTER))
         topSector.addView(badge, Ui.flp(Ui.u(84), Ui.u(84), Gravity.CENTER))
         t.addView(topSector, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
 
@@ -582,7 +590,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             scaleRow.visibility = if (w != null || resumeCard.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
         // Les deux cartes plus serrées, la recette en cours sur une ligne ; le rappel du bouton rotatif
-        // (aussi dans Réglages › Outils) revient dès qu'une carte s'en va.
+        // (aussi dans Réglages › Avancé) revient dès qu'une carte s'en va.
         if (both) knobChip.visibility = View.GONE
         val pad = if (both) 10 else 16
         receivedCard.setPadding(Ui.u(22), Ui.u(pad), Ui.u(12), Ui.u(pad))

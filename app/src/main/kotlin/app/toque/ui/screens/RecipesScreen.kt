@@ -439,11 +439,18 @@ class RecipesScreen(
         // Pastilles ajoutées ou retirées (catalogue chargé) : le cadre repart de zéro ; sinon il reste sur la sienne.
         if (chipViews.size != before && knob.index >= 0) knob.reset()
         else if (knob.shown && knob.index in 4 until (4 + chipViews.size)) {
-            KnobFocus.frame(chipViews[knob.index - 4], true, 40f)
+            val idx = knob.index - 4
+            val ch = visibleChipList.getOrNull(idx)
+            val lit = ch != null && selection.isOn(ch)
+            KnobFocus.frame(chipViews[idx], true, 40f, lit)
         }
         refreshSourceBtn()
         refreshSort()
     }
+
+    /** La pastille n° [i] est allumée (fond de la couleur d'accent). */
+    private fun chipLit(i: Int): Boolean =
+        selection.chips(a.app.recipes.index).getOrNull(i)?.let { selection.isOn(it) } == true
 
     /** Une pastille allumée hors de vue (catégorie gardée de la dernière fois) est amenée à l'écran. */
     private fun showLitChip() {
@@ -550,7 +557,6 @@ class RecipesScreen(
         framedCard = -1
         refreshFrames()
     }
-
     override fun onShow() {
         enterScroll()
         buildChips()
@@ -594,23 +600,13 @@ class RecipesScreen(
         return true
     }
 
+    override val wantsKnobLongPress: Boolean get() = true
     override fun onKnobLongPress(): Boolean {
         if (!browsing && canScrollGrid()) {
             enterScroll()
             return true
         }
         return false
-    }
-
-    private fun firstVisibleCard(): Int {
-        val first = grid.firstVisiblePosition
-        // Require at least 1/3 of the 128dp photo + full description (104dp) to be visible (~146dp).
-        val minVisible = Ui.u(if (compactCards) 40 else 146)
-        for (i in 0 until grid.childCount) {
-            val child = grid.getChildAt(i) ?: continue
-            if (child.bottom >= minVisible) return (first + i).coerceIn(0, results.size - 1)
-        }
-        return first.coerceIn(0, results.size - 1)
     }
 
     /**
@@ -649,8 +645,10 @@ class RecipesScreen(
                 i == sortSlot -> KnobFocus.frame(sortButton, on, 32f)
                 i == newSlot -> KnobFocus.frame(newRecipeBtn, on, 32f)
                 i < cardsStart -> {
-                    val chip = chipViews[i - chipsStart]
-                    KnobFocus.frame(chip, on, 40f)
+                    val idx = i - chipsStart
+                    val chip = chipViews[idx]
+                    val ch = visibleChipList.getOrNull(idx)
+                    KnobFocus.frame(chip, on, 40f, ch != null && selection.isOn(ch))
                     if (on) showChip(chip)
                 }
                 else -> {
