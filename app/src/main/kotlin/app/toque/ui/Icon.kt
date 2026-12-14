@@ -317,6 +317,16 @@ class Icon(context: Context, var kind: Kind, color: Int) : View(context) {
                     canvas.drawPath(p, stroke)
                 }
             }
+            Kind.FILTER -> {
+                p.moveTo(4f, 5f); p.lineTo(20f, 5f); p.lineTo(14f, 12.5f); p.lineTo(14f, 19f)
+                p.lineTo(10f, 17f); p.lineTo(10f, 12.5f); p.close()
+                canvas.drawPath(p, stroke)
+            }
+            Kind.SORT -> {
+                canvas.drawLine(4f, 7f, 20f, 7f, stroke)
+                canvas.drawLine(4f, 12f, 15f, 12f, stroke)
+                canvas.drawLine(4f, 17f, 10f, 17f, stroke)
+            }
         }
         canvas.restore()
     }

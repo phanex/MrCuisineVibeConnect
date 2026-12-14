@@ -30,7 +30,7 @@ import app.toque.core.robot.RobotProfiles
  * OTHER : autre source externe nommée dans le champ JSON « source » (ex. « Cookomix »).
  */
 enum class RecipeSource {
-    IMPORTED, USER, COMMUNITY, MEALIE, OTHER;
+    IMPORTED, USER, COMMUNITY, MEALIE, TANDOOR, OTHER;
 
     companion object {
         fun parse(raw: String?, fallback: RecipeSource = IMPORTED): Pair<RecipeSource, String> {
@@ -48,6 +48,7 @@ enum class RecipeSource {
             USER -> tr("Mes recettes")
             COMMUNITY -> tr("Communauté")
             MEALIE -> "Mealie"
+            TANDOOR -> "Tandoor"
             IMPORTED -> tr("IMPORTED").let { if (it == "IMPORTED") "Imported" else it }
             OTHER -> if (sourceName.isBlank()) "Other" else tr(sourceName).let { if (it == sourceName) sentenceCase(sourceName) else it }
         }

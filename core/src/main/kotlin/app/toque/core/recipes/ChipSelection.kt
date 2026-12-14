@@ -73,11 +73,13 @@ data class ChipSelection(
     val imported: Boolean = false,
     /** Nom de la source externe (RecipeSource.OTHER, ex. "Cookomix"). */
     val otherSource: String = "",
+    /** Recipes of a Tandoor server; never with another origin. */
+    val tandoor: Boolean = false,
 ) {
     /** Aucun filtre ni vue : « Toutes ». */
     val isAll: Boolean get() = usage == null && !hasFilters
 
-    val hasFilters: Boolean get() = category.isNotEmpty() || quick || favorites || user || community || mealie || imported || otherSource.isNotEmpty()
+    val hasFilters: Boolean get() = category.isNotEmpty() || quick || favorites || user || community || mealie || imported || tandoor || otherSource.isNotEmpty()
 
     val byUsage: Boolean get() = usage != null
 
@@ -89,6 +91,7 @@ data class ChipSelection(
         RecipeChip.Kind.USER -> user
         RecipeChip.Kind.COMMUNITY -> community
         RecipeChip.Kind.MEALIE -> mealie
+        RecipeChip.Kind.TANDOOR -> tandoor
         RecipeChip.Kind.QUICK -> quick
         RecipeChip.Kind.CATEGORY -> category.isNotEmpty() && category == chip.category
     }
@@ -105,9 +108,10 @@ data class ChipSelection(
             RecipeChip.Kind.ALL -> ChipSelection()
             RecipeChip.Kind.RECENT, RecipeChip.Kind.FREQUENT -> if (usage == chip.kind) ChipSelection() else ChipSelection(usage = chip.kind)
             RecipeChip.Kind.FAVORITES -> filters.copy(favorites = !filters.favorites)
-            RecipeChip.Kind.USER -> filters.copy(user = !filters.user, community = false, mealie = false, imported = false, otherSource = "")
-            RecipeChip.Kind.COMMUNITY -> filters.copy(community = !filters.community, user = false, mealie = false, imported = false, otherSource = "")
-            RecipeChip.Kind.MEALIE -> filters.copy(mealie = !filters.mealie, user = false, community = false, imported = false, otherSource = "")
+            RecipeChip.Kind.USER -> filters.copy(user = !filters.user, community = false, mealie = false, tandoor = false, imported = false, otherSource = "")
+            RecipeChip.Kind.COMMUNITY -> filters.copy(community = !filters.community, user = false, mealie = false, tandoor = false, imported = false, otherSource = "")
+            RecipeChip.Kind.MEALIE -> filters.copy(mealie = !filters.mealie, user = false, community = false, tandoor = false, imported = false, otherSource = "")
+            RecipeChip.Kind.TANDOOR -> filters.copy(tandoor = !filters.tandoor, user = false, community = false, mealie = false, imported = false, otherSource = "")
             RecipeChip.Kind.QUICK -> filters.copy(quick = !filters.quick)
             RecipeChip.Kind.CATEGORY -> filters.copy(category = if (filters.category == chip.category) "" else chip.category)
         }
@@ -123,6 +127,7 @@ data class ChipSelection(
             user -> RecipeSource.USER
             community -> RecipeSource.COMMUNITY
             mealie -> RecipeSource.MEALIE
+            tandoor -> RecipeSource.TANDOOR
             else -> null
         },
         sourceName = otherSource,
@@ -131,7 +136,7 @@ data class ChipSelection(
 
     /** Les pastilles à montrer (celles de [RecipeChip.list]), la pastille d'origine allumée gardée. */
     fun chips(index: SearchIndex): List<RecipeChip> {
-        val origin = if (user) RecipeChip.USER else if (community) RecipeChip.COMMUNITY else if (mealie) RecipeChip.MEALIE else null
+        val origin = if (user) RecipeChip.USER else if (community) RecipeChip.COMMUNITY else if (mealie) RecipeChip.MEALIE else if (tandoor) RecipeChip.TANDOOR else null
         val out = ArrayList(RecipeChip.list(index, origin))
         // Catégorie choisie disparue du catalogue (ou au-delà des premières) : reste visible pour l'éteindre.
         if (category.isNotEmpty() && out.none { it.kind == RecipeChip.Kind.CATEGORY && it.category == category }) out += RecipeChip.category(category)

@@ -22,16 +22,22 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
     var onMinus: () -> Unit = {}
     var onPlus: () -> Unit = {}
     var onSelect: () -> Unit = {}
+    /**
+     * Saisie directe de la valeur au pavé numérique : un appui sur la carte déjà choisie l'ouvre ;
+     * null : l'appui ne fait que choisir la carte.
+     */
+    var onEdit: (() -> Unit)? = null
     /** Répétition à l'appui long (désactivée pendant une cuisson pour vitesse et température). */
     var repeatEnabled = true
-
     enum class State {
         IDLE,       // Non sélectionné : bordure fine grise Ui.STROKE 1f
         FOCUSED,    // Curseur de navigation : bordure épaisse grise Ui.TEXT3 2.5f
         EDITING     // En cours de modification : bordure épaisse orange Ui.ACCENT 2.5f
     }
     private var focusState = State.IDLE
+    private val isSel: Boolean get() = focusState != State.IDLE
     private var baseValueColor = Ui.TEXT
+    private var editable = true
 
     init {
         orientation = VERTICAL
@@ -55,7 +61,10 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
         buttons.addView(plus, LayoutParams(0, Ui.u(60), 1f))
         addView(buttons)
         isClickable = true
-        setOnClickListener { onSelect() }
+        setOnClickListener {
+            val edit = onEdit
+            if (isSel && editable && edit != null) edit() else onSelect()
+        }
         refreshBg()
     }
 
@@ -78,6 +87,7 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
     }
 
     fun setEditable(on: Boolean) {
+        editable = on
         Ui.setButtonEnabled(minus, on)
         Ui.setButtonEnabled(plus, on)
     }

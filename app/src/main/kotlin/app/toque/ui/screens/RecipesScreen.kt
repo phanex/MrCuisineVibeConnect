@@ -182,7 +182,7 @@ class RecipesScreen(
         refreshSourceBtn()
         root.addView(bar)
 
-        // Pastilles (modes, attribut rapide, puis catégories sur toute la largeur).
+        // Pastilles (elles défilent) sur toute la largeur.
         val filters = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
         filtersRow = filters
         chipScroller = HorizontalScrollView(c).apply {
@@ -280,7 +280,7 @@ class RecipesScreen(
     }
 
     private fun refreshSourceBtn() {
-        val active = selection.imported || selection.user || selection.community || selection.mealie || selection.otherSource.isNotEmpty()
+        val active = selection.imported || selection.user || selection.community || selection.mealie || selection.tandoor || selection.otherSource.isNotEmpty()
         val r = 32f
         sourceBtn.background = if (active) Ui.pressable(Ui.round(Ui.ACCENT, r), r)
         else Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
@@ -298,23 +298,22 @@ class RecipesScreen(
     private fun sourceOptions(): List<SourceOpt> {
         val entries = a.app.recipes.index.entries
         val out = ArrayList<SourceOpt>()
-        out += SourceOpt(tr("Toutes"), { !it.imported && !it.user && !it.community && !it.mealie && it.otherSource.isEmpty() },
-            { it.copy(imported = false, user = false, community = false, mealie = false, otherSource = "") })
+        out += SourceOpt(tr("Toutes"), { !it.imported && !it.user && !it.community && !it.mealie && !it.tandoor && it.otherSource.isEmpty() },
+            { it.copy(imported = false, user = false, community = false, mealie = false, tandoor = false, otherSource = "") })
         if (selection.imported || entries.any { it.source == RecipeSource.IMPORTED }) {
             out += SourceOpt(RecipeSource.displayName(RecipeSource.IMPORTED, ""), { it.imported },
-                { (if (it.usage != null) ChipSelection() else it).copy(imported = true, user = false, community = false, mealie = false, otherSource = "") })
+                { (if (it.usage != null) ChipSelection() else it).copy(imported = true, user = false, community = false, mealie = false, tandoor = false, otherSource = "") })
         }
         val otherNames = entries.filter { it.source == RecipeSource.OTHER && it.sourceName.isNotEmpty() }
             .mapTo(LinkedHashSet()) { it.sourceName }
         if (selection.otherSource.isNotEmpty()) otherNames += selection.otherSource
         for (name in otherNames.sorted()) {
             out += SourceOpt(RecipeSource.displayName(RecipeSource.OTHER, name), { it.otherSource == name },
-                { (if (it.usage != null) ChipSelection() else it).copy(otherSource = name, imported = false, user = false, community = false, mealie = false) })
+                { (if (it.usage != null) ChipSelection() else it).copy(otherSource = name, imported = false, user = false, community = false, mealie = false, tandoor = false) })
         }
         for (ch in selection.chips(a.app.recipes.index)) {
             when (ch.kind) {
-                RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE ->
-                    out += SourceOpt(ch.label, { it.isOn(ch) }, { if (it.isOn(ch)) it else it.tap(ch) })
+                RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE, RecipeChip.Kind.TANDOOR ->
                 else -> {}
             }
         }
@@ -416,7 +415,8 @@ class RecipesScreen(
 
     private fun visibleChips(): List<RecipeChip> =
         selection.chips(a.app.recipes.index).filter {
-            it.kind != RecipeChip.Kind.USER && it.kind != RecipeChip.Kind.COMMUNITY && it.kind != RecipeChip.Kind.MEALIE
+            it.kind != RecipeChip.Kind.USER && it.kind != RecipeChip.Kind.COMMUNITY && it.kind != RecipeChip.Kind.MEALIE &&
+                it.kind != RecipeChip.Kind.TANDOOR
         }
 
     private fun buildChips() {
@@ -450,7 +450,7 @@ class RecipesScreen(
 
     /** La pastille n° [i] est allumée (fond de la couleur d'accent). */
     private fun chipLit(i: Int): Boolean =
-        selection.chips(a.app.recipes.index).getOrNull(i)?.let { selection.isOn(it) } == true
+        visibleChipList.getOrNull(i)?.let { selection.isOn(it) } == true
 
     /** Une pastille allumée hors de vue (catégorie gardée de la dernière fois) est amenée à l'écran. */
     private fun showLitChip() {
@@ -801,6 +801,7 @@ class RecipesScreen(
         val lang = e.language.substringBefore('-')
         return if (e.source == RecipeSource.USER) tr("Perso")
         else if (e.source == RecipeSource.MEALIE) "Mealie"
+        else if (e.source == RecipeSource.TANDOOR) "Tandoor"
         else if (e.source == RecipeSource.COMMUNITY && lang == I18n.code.substringBefore('-')) ""
         else lang.uppercase()
     }

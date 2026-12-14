@@ -94,6 +94,7 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         val community = recipe.source == RecipeSource.COMMUNITY
         if (recipe.source == RecipeSource.USER) byline += tr("Ma recette")
         else if (recipe.source == RecipeSource.MEALIE) byline += tr("Depuis Mealie")
+        else if (recipe.source == RecipeSource.TANDOOR) byline += tr("Depuis Tandoor")
         else if (recipe.source == RecipeSource.OTHER && recipe.sourceName.isNotEmpty()) {
             val label = RecipeSource.displayName(RecipeSource.OTHER, recipe.sourceName)
             byline += if (recipe.author.isNotBlank()) "$label · " + tr("Par %s", authorName(recipe.author)) else label
@@ -681,6 +682,8 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
             tr("Toque crée une copie de cette recette dans Mes recettes, telle qu'elle est affichée, pour que vous la modifiiez. La recette de la communauté reste telle quelle.")
             else if (recipe.source == RecipeSource.MEALIE)
             tr("Toque crée une copie de cette recette dans Mes recettes, telle qu'elle est affichée, pour que vous la modifiiez. La recette reste telle quelle dans Mealie.")
+            else if (recipe.source == RecipeSource.TANDOOR)
+            tr("Toque crée une copie de cette recette dans Mes recettes, telle qu'elle est affichée, pour que vous la modifiiez. La recette reste telle quelle dans Tandoor.")
             else tr("Toque crée une copie de cette recette dans Mes recettes, telle qu'elle est affichée, pour que vous la modifiiez. La recette Lidl reste telle quelle."),
             tr("Créer ma version"), icon = Icon.Kind.EDIT) {
             a.push(RecipeEditScreen(a, UserRecipes.copyOf(shown), isNew = true))
