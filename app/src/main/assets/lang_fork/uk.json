@@ -2,5 +2,22 @@
   "Extinction totale": "Глибокий сон",
   "Coupe complètement l'alimentation de la machine et éteint l'écran. L'anneau lumineux est éteint (le réglage ci-dessus ne s'applique pas). Un appui sur l'écran ou la molette la réveille instantanément.": "Повністю знеструмлює силовий блок та вимикає підсвітку екрана. Світлове кільце вимкнене (налаштування вище не діє). Дотик до екрана чи дія коліщатком миттєво пробуджують робота.",
   "Ajoute les programmes automatiques du Smart, adaptés aux paliers de température du Connect.": "Додає автоматичні програми Smart, адаптовані під температурні щаблі Connect.",
-  "Émulation des programmes du Smart": "Емуляція додаткових програм Smart"
+  "Émulation des programmes du Smart": "Емуляція додаткових програм Smart",
+  "Après une cuisson manuelle, le bouton OK remet la durée, la température et la vitesse à leur réglage d'ouverture.": "Після завершення ручного готування натискання кнопки OK повертає час, температуру та швидкість до початкових значень.",
+  "Au repos, la mise en veille éteint aussi la base moteur et tout l'écran. Un appui sur l'écran ou la molette réveille tout ; rien ne peut démarrer avant, pas même depuis un téléphone.": "Гасить моторну базу і екран, блокує запуск з телефона. Пробудження коліщам чи торканням екрана.",
+  "Comme l'appli d'origine, le temps de cuisson vapeur ne commence qu'une fois l'eau à ébullition : les durées des recettes sont écrites pour cela. Le préchauffage peut être passé pendant qu'il chauffe.": "Таймер пари стартує після закипання води, як у штатній програмі (під це розраховані рецепти). Переднагрів можна пропустити вручну.",
+  "Coupé par défaut et après chaque redémarrage du robot. À activer seulement sur le Wi-Fi de la maison : un ordinateur dont la clé ADB est enregistrée peut tout faire sur le robot, et un ordinateur inconnu fait apparaître « Autoriser le débogage USB ? » sur l'écran. Refusez si ce n'est pas le vôtre.": "За замовчуванням неактивно, після перезавантаження автоматично вимикається. Увага! Дає повний контроль над роботом. Використовуйте лише в домашній мережі. Якщо запит на з'єднання не від вас — відхиляйте!",
+  "Le robot est occupé ou une recette attend déjà": "Робот зайнятий або вже є надісланий рецепт",
+  "Le robot ne peut pas passer le préchauffage": "Робот не може пропустити переднагрів",
+  "Pas de préchauffage en cours": "Переднагрів не йде",
+  "Passer le préchauffage": "Пропустити переднагрів",
+  "Préchauffage jusqu'à l'ébullition, puis %s de cuisson": "Переднагрів до кипіння, далі %s готування",
+  "Préchauffage · %s": "Переднагрів · %s",
+  "Préchauffer avant la cuisson vapeur (jusqu'à l'ébullition, 10 min au plus)": "Переднагрів перед парою (до кипіння, макс. 10 хв)",
+  "Réinitialiser après cuisson manuelle": "Скидати параметри після готування",
+  "Rétablit les couleurs du thème sans modifier la lumière de la molette.": "Скидає кольори теми, не змінюючи підсвітку кільця.",
+  "Sens normal": "Прямий",
+  "Sombre uni": "Проста темна",
+  "sens normal": "прямий",
+  "IMPORTED": "Вбудовані"
 }
