@@ -314,6 +314,7 @@ class RecipesScreen(
         for (ch in selection.chips(a.app.recipes.index)) {
             when (ch.kind) {
                 RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE, RecipeChip.Kind.TANDOOR ->
+                    out += SourceOpt(ch.label, { it.isOn(ch) }, { if (it.isOn(ch)) it else it.tap(ch) })
                 else -> {}
             }
         }
