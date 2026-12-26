@@ -6,6 +6,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.toque.core.i18n.tr
+import app.toque.core.machine.ConnectPrograms
 import app.toque.core.machine.JobKind
 import app.toque.core.machine.JobSpec
 import app.toque.core.machine.Limits
@@ -28,7 +29,7 @@ import app.toque.ui.Ui
 class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(a) {
     override val title = tr("Programmes")
 
-    private class Prog(
+    private data class Prog(
         val feature: Feature, val icon: Icon.Kind, val name: String, val text: String,
         var seconds: Int, val min: Int, val max: Int, val step: Int,
         /** Température réglable (programmes du Smart à température exacte) : valeur, bornes ; 0 sinon. */
@@ -79,18 +80,29 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
         },
     )
     private val isConnect = RobotProfiles.active == RobotProfiles.MC_CONNECT
-    private val available = run {
-        val emulate = isConnect && a.prefs.emulateSmartPrograms
-        all.filter {
-            RobotProfiles.active.capabilities.has(it.feature) ||
-                (emulate && RobotProfiles.MC_SMART.capabilities.has(it.feature))
-        }
-    }
     private val progs = run {
+        val emulate = isConnect && a.prefs.emulateSmartPrograms
+        val shown = all.filter {
+            RobotProfiles.active.capabilities.has(it.feature) ||
+                (emulate && it.feature in EMULATED_SMART_FEATURES)
+        }
+        // Réglages › Cuisson › Programmes affichés (#130) ; le nettoyage reste là quand on l'ouvre pour lui.
         val hidden = a.prefs.hiddenPrograms
         val order = features(a.prefs.programOrder, a.prefs)
-        available.filter { it.feature.name !in hidden || (openOnCleaning && it.feature == Feature.CLEANING) }.ifEmpty { available }
+        shown.filter { it.feature.name !in hidden || (openOnCleaning && it.feature == Feature.CLEANING) }.ifEmpty { shown }
             .sortedBy { order.indexOf(it.feature).let { idx -> if (idx >= 0) idx else Int.MAX_VALUE } }
+    }.map { p ->
+        if (isConnect && !RobotProfiles.active.capabilities.has(p.feature)) {
+            val capMax = Limits.MAX_MS_DEFAULT.toInt() / 1000
+            if (p.max > capMax) {
+                val newMin = minOf(p.min, 15 * 60)
+                p.copy(
+                    seconds = p.seconds.coerceIn(newMin, capMax),
+                    min = newMin,
+                    max = capMax,
+                )
+            } else p
+        } else p
     }.onEach { p ->
         if (p.maxC > p.minC) {
             val temps = allowedTemps(p)
@@ -116,7 +128,17 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
             Feature.KETTLE, Feature.PREWASH, Feature.LONG_CLEAN,
         )
 
-        fun features(): List<Feature> = ORDER.filter { RobotProfiles.active.capabilities.has(it) }
+        /** Smart programs that fit within existing [SafetyPolicy] limits on Connect (excluding high-speed heated cleaning). */
+        private val EMULATED_SMART_FEATURES = setOf(
+            Feature.MIXER, Feature.SMOOTHIE, Feature.EGGS, Feature.SOUS_VIDE,
+            Feature.SLOW_COOK, Feature.FERMENT, Feature.RICE, Feature.KETTLE,
+        )
+
+        fun features(prefs: app.toque.Prefs? = null): List<Feature> {
+            val active = RobotProfiles.active
+            val emulate = prefs != null && active == RobotProfiles.MC_CONNECT && prefs.emulateSmartPrograms
+            return ORDER.filter { active.capabilities.has(it) || (emulate && it in EMULATED_SMART_FEATURES) }
+        }
 
         fun availableFeatures(prefs: app.toque.Prefs): List<Feature> {
             val active = RobotProfiles.active
@@ -131,7 +153,7 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
          * puis les autres (nouveaux, ou d'un autre robot) à la fin, dans l'ordre d'origine. Un nom inconnu est ignoré.
          */
         fun features(saved: List<String>, prefs: app.toque.Prefs? = null): List<Feature> {
-            val base = if (prefs != null) availableFeatures(prefs) else features()
+            val base = features(prefs)
             val chosen = saved.mapNotNull { n -> base.firstOrNull { it.name == n } }.distinct()
             return chosen + base.filter { it !in chosen }
         }
@@ -275,7 +297,7 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
 
     private fun buildSpec(p: Prog): JobSpec {
         val raw = p.make(p.seconds * 1000L, p.celsius)
-        return if (isConnect) Programs.forConnect(raw) else raw
+        return if (isConnect) app.toque.core.machine.ConnectPrograms.forConnect(raw) else raw
     }
 
     private fun refresh() {

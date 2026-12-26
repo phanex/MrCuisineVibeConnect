@@ -152,7 +152,7 @@ class Prefs(context: Context) {
     var autoTareSteps: Boolean by boolPref("autoTareSteps", true)
     /** Recettes : enchaîner sans appui les étapes machine qui se suivent sans geste à faire. */
     var chainSteps: Boolean by boolPref("chainSteps", true)
-    /** Connect only: emulate Smart automatic programs using Connect's temperature table. */
+    /** Connect uniquement : émule les programmes automatiques du Smart avec les paliers du Connect. */
     var emulateSmartPrograms: Boolean by boolPref("emulateSmartPrograms", false)
     /** Pas de la durée en cuisson manuelle : code de [app.toque.core.machine.DurationSteps] (toque, original, fine). */
     var durationSteps: String by stringPref("durationSteps", "toque")
@@ -193,6 +193,8 @@ class Prefs(context: Context) {
      * rétroéclairage s'éteint.
      */
     var deepSleep: Boolean by boolPref("deepSleep", false)
+    /** Poser ou retirer quelque chose sur la balance rallume l'écran (une fois le poids posé, #170). */
+    var wakeOnScale: Boolean by boolPref("wakeOnScale", true)
     /**
      * Extinction totale en cours : le rétroéclairage est à 0 et la base en veille. Encore vrai au démarrage de
      * Toque (mise à jour, plantage pendant la veille) : on les rallume. Écrit tout de suite, hors du fil de l'interface.
@@ -253,7 +255,10 @@ class Prefs(context: Context) {
     var lastZone: String by stringPref("lastZone", "")
 
     var autoSync: Boolean by boolPref("autoSync", true)
+    /** Fin de la dernière synchro des recettes Lidl réussie (un échec ne compte pas : la synchro de nuit est rattrapée). */
     var lastSyncMs: Long by longPref("lastSyncMs", 0L)
+    /** Fin de la dernière tentative, réussie ou non (pour ne réessayer qu'une fois par heure après un échec). */
+    var lastSyncAttemptMs: Long by longPref("lastSyncAttemptMs", 0L)
 
     /** Résultat de la dernière synchro, écrit dans la langue d'alors (lastSyncLang). */
     var lastSyncResult: String
@@ -305,6 +310,12 @@ class Prefs(context: Context) {
     /** Dernière version proposée par l'alerte, et quand (« Plus tard » ne la repropose pas tout de suite). */
     var updateAskedVersion: String by stringPref("updateAskedVersion", "")
     var updateAskedMs: Long by longPref("updateAskedMs", 0L)
+    /** Sur le Connect, compléter le catalogue Lidl avec les recettes compatibles du Smart. */
+    var includeSmartRecipes: Boolean by boolPref("includeSmartRecipes", false)
+
+    /** Recettes publiées par les membres de monsieur-cuisine.com, pour les catalogues sélectionnés. */
+    var includeMemberRecipes: Boolean by boolPref("includeMemberRecipes", false)
+
     /** Ajouter les recettes en ligne publiées seulement dans une autre langue. */
     var foreignRecipes: Boolean by boolPref("foreignRecipes", false)
     /**

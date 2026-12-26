@@ -235,7 +235,10 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         resumeCard.isClickable = true
         resumeCard.setOnClickListener {
             val r = a.app.recipes.getAdjusted(a.prefs.guidedRecipe)
-            if (r != null) a.push(CookScreen(a, r, a.prefs.guidedStep)) else { a.prefs.guidedRecipe = ""; refresh() }
+            if (r != null) {
+                val problem = if (r.aiAssisted) app.toque.core.ai.AiRecipes.problem(r) else null
+                if (problem != null) a.toast(problem, Ui.WARN) else a.push(CookScreen(a, r, a.prefs.guidedStep))
+            } else { a.prefs.guidedRecipe = ""; refresh() }
         }
         // Rangée 3 : Bouton Turbo instantané à maintien (calé en bas, flush avec les cartes de droite)
         left.addView(resumeCard, Ui.lp(Ui.MATCH, Ui.u(50), t = 28))
