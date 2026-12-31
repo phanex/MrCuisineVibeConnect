@@ -259,20 +259,6 @@ class RecipesScreen(
         return watch
     }
 
-    private fun roundActionBtn(kind: Icon.Kind, onClick: () -> Unit): Icon =
-        Icon(c, kind, Ui.TEXT).apply {
-            val r = 32f
-            background = Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
-            setPadding(Ui.u(18), Ui.u(18), Ui.u(18), Ui.u(18))
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-
-    private fun openNewRecipe() {
-        a.hideKeyboard()
-        a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
-    }
-
     /** Fin de la saisie (touche Rechercher, grille défilée au doigt) : clavier rangé, la molette revient à la liste. */
     private fun leaveField() {
         a.hideKeyboard()
@@ -304,14 +290,6 @@ class RecipesScreen(
         if (visible && knob.shown && knob.index < CHIPS_START + chipViews.size) knob.hide()
         if (knob.shown && framedCard >= 0) grid.post { follow(framedCard) }
         refreshEmpty()
-    }
-
-    private fun refreshSourceBtn() {
-        val active = selection.imported || selection.user || selection.community || selection.mealie || selection.tandoor || selection.otherSource.isNotEmpty()
-        val r = 32f
-        sourceBtn.background = if (active) Ui.pressable(Ui.round(Ui.ACCENT, r), r)
-        else Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
-        sourceBtn.color = if (active) Ui.ON_ACCENT else Ui.TEXT
     }
 
     private fun refreshSort() {

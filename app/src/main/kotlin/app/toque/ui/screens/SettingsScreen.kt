@@ -99,7 +99,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private lateinit var companionText: TextView
     private lateinit var emulateBox: LinearLayout
     private lateinit var phonesBox: LinearLayout
-    private lateinit var emulateBox: LinearLayout
     /** Point sur « Avancé » et phrase au-dessus de « Machine » : tant que Toque ne pilote pas le vrai moteur. */
     private lateinit var modeDot: View
     /** Point vert sur la case « ADB par Wi-Fi » de « Avancé » quand il est ouvert. */
