@@ -92,8 +92,6 @@ data class ChipSelection(
     val mealie: Boolean = false,
     /** Recettes importées (Lidl / stock). */
     val imported: Boolean = false,
-    /** Nom de la source externe (RecipeSource.OTHER, ex. "Cookomix"). */
-    val otherSource: String = "",
     /** Recipes of a Tandoor server; never with another origin. */
     val tandoor: Boolean = false,
     val lidlCommunity: Boolean = false,
