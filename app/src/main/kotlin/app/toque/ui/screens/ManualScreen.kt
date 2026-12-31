@@ -267,7 +267,7 @@ class ManualScreen(
                 val shown = sp ?: a.snapshot.jobSpeed
                 val q = if (RobotProfiles.active.capabilities.measuresTemperature) tr("Le bol est à %d °C. Passer à la vitesse %d ?", a.snapshot.actualTempC, shown)
                     else tr("Ce robot ne mesure pas toujours la température du bol : Toque considère le contenu comme chaud. Passer à la vitesse %d ?", shown)
-                a.confirm(tr("Contenu chaud"), q, tr("Confirmer"), icon = Icon.Kind.THERMO) {
+                a.confirmForJob(tr("Contenu chaud"), q, tr("Confirmer")) {
                     a.machine.adjust(sp, tl, rv, total, true, sl) { a.refusal(it) }
                 }
                 resync()
@@ -369,15 +369,18 @@ class ManualScreen(
 
     override fun onSnapshot(s: Snapshot) {
         showRing(s)
-        if (s.hasSample) {
+        if (!s.hasSample) {
+            weight.text = tr("Base non connectée")
+            weightIcon.visibility = View.GONE
+        } else if (s.weightMissing) {
+            weight.text = "—"
+            weightIcon.visibility = View.VISIBLE
+        } else {
             val w = s.weightG
             val sign = if (w < 0) "- " else ""
             val formatted = String.format(java.util.Locale.FRENCH, "%,d", Math.abs(w)).replace('\u00A0', ' ')
             weight.text = "$sign$formatted g"
             weightIcon.visibility = View.VISIBLE
-        } else {
-            weight.text = tr("Base non connectée")
-            weightIcon.visibility = View.GONE
         }
         if (onPick != null) return
         val ended = s.kind?.name == "MANUAL" && (s.state == JobState.FINISHED || s.state == JobState.ABORTED)
