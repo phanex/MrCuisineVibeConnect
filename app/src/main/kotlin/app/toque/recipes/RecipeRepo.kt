@@ -433,8 +433,8 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
                 while (c.moveToNext()) {
                     n++
                     after = c.getLong(0)
-                    val source = SOURCES[c.getString(12)] ?: RecipeSource.IMPORTED
-                    if (!members && source == RecipeSource.LIDL_COMMUNITY) continue
+                    val (src, srcName) = RecipeSource.parse(c.getString(12), RecipeSource.IMPORTED)
+                    if (!members && src == RecipeSource.LIDL_COMMUNITY) continue
                     val robots = c.getString(14)
                     val supplement = " $CONNECT_SUPPLEMENT " in robots
                     if (robot !in robots && !(supplements && supplement)) {
@@ -444,7 +444,6 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
                         continue
                     }
                     val tags = c.getString(5)
-                    val (src, srcName) = RecipeSource.parse(c.getString(12), RecipeSource.IMPORTED)
                     val e = SearchIndex.Entry(c.getString(1), c.getString(2), c.getString(4),
                         if (tags.isEmpty()) emptyList() else tags.split('\n'), false,
                         src,
